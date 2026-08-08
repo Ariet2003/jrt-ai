@@ -580,9 +580,18 @@ export default function Home() {
                       {/* Разделительная линия */}
                       <div className="mt-6 border-t-2 border-gray-900"></div>
 
-                      {/* Баллы */}
-                      <div className="mt-3 text-sm text-gray-600 font-medium">
-                        Баллы: {question.points}
+                      {/* Баллы и правильный ответ */}
+                      <div className="mt-3 flex items-center justify-between">
+                        <div className="text-sm text-gray-600 font-medium">
+                          Баллы: {question.points}
+                        </div>
+                        <div className="text-sm text-green-700 font-semibold">
+                          Правильный ответ: {question.options
+                            .sort((a, b) => a.id - b.id)
+                            .map((option, idx) => option.isCorrect ? ['А', 'Б', 'В', 'Г'][idx] : null)
+                            .filter(Boolean)
+                            .join(', ') || 'Не указан'}
+                        </div>
                       </div>
                     </div>
                   ))}
