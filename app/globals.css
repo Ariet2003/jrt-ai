@@ -36,3 +36,31 @@ body {
     background-attachment: fixed;
   }
 }
+
+/* KaTeX формулы - минимальные настройки для нормального отображения */
+.katex {
+  font-size: 1.1em;
+}
+
+/* Правильное выравнивание формул */
+.katex-html {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* Увеличиваем line-height для дробей чтобы они не обрезались */
+.katex-display, .katex {
+  line-height: 2;
+}
+
+/* Делаем линию дроби толще */
+.katex .frac-line {
+  border-bottom-width: 0.06em !important;
+}
+
+/* Адаптивность для мобильных */
+@media (max-width: 640px) {
+  .katex {
+    font-size: 1em;
+  }
+}

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import 'katex/dist/katex.min.css';
 import { InlineMath, BlockMath } from 'react-katex';
 
 interface Option {
@@ -75,18 +74,263 @@ export default function Home() {
 
   // Рендеринг текста с LaTeX
   const renderLatexText = (text: string) => {
-    return text.split(/(\$\$[\s\S]+?\$\$|\$[^$]+?\$)/g).map((part, index) => {
-      if (part.startsWith('$$') && part.endsWith('$$')) {
-        // Block math
-        return <BlockMath key={index} math={part.slice(2, -2)} />;
-      } else if (part.startsWith('$') && part.endsWith('$')) {
-        // Inline math
-        return <InlineMath key={index} math={part.slice(1, -1)} />;
-      } else {
-        // Regular text
-        return <span key={index}>{part}</span>;
+    if (!text) return null;
+    
+    // Проверяем, есть ли уже обрамляющие $
+    const hasDelimiters = /\$\$[\s\S]+?\$\$|\$[^$]+?\$/.test(text);
+    
+    if (hasDelimiters) {
+      // Стандартная обработка с $ и $$
+      const parts = text.split(/(\$\$[\s\S]+?\$\$|\$[^$]+?\$)/g);
+      
+      return parts.map((part, index) => {
+        if (!part) return null;
+        
+        if (part.startsWith('$$') && part.endsWith('$$')) {
+          const math = part.slice(2, -2);
+          try {
+            return <BlockMath key={index} math={math} />;
+          } catch (error) {
+            console.error('Error rendering block math:', math, error);
+            return <span key={index} className="text-red-500">{part}</span>;
+          }
+        } else if (part.startsWith('$') && part.endsWith('$')) {
+          let math = part.slice(1, -1);
+          // Добавляем \displaystyle к формулам с дробями для нормального отображения
+          if (math.includes('\\frac') && !math.includes('\\displaystyle')) {
+            math = '\\displaystyle ' + math;
+          }
+          try {
+            return <InlineMath key={index} math={math} />;
+          } catch (error) {
+            console.error('Error rendering inline math:', math, error);
+            return <span key={index} className="text-red-500">{part}</span>;
+          }
+        } else {
+          return <span key={index}>{part}</span>;
+        }
+      }).filter(Boolean);
+    }
+    
+    // Проверяем наличие LaTeX команд или математических символов
+    const hasLatexCommands = /\\[a-zA-Z]+|[a-zA-Z][_^]\{/.test(text);
+    
+    if (!hasLatexCommands) {
+      // Обычный текст без LaTeX
+      return <span>{text}</span>;
+    }
+    
+    // Функция для нахождения соответствующей закрывающей скобки
+    const findMatchingBrace = (str: string, startPos: number): number => {
+      let depth = 1;
+      let pos = startPos + 1;
+      
+      while (pos < str.length && depth > 0) {
+        if (str[pos] === '{' && str[pos - 1] !== '\\') {
+          depth++;
+        } else if (str[pos] === '}' && str[pos - 1] !== '\\') {
+          depth--;
+        }
+        pos++;
       }
-    });
+      
+      return depth === 0 ? pos - 1 : -1;
+    };
+    
+    // Функция для поиска \right, соответствующего \left
+    const findMatchingRight = (str: string, leftPos: number): number => {
+      let depth = 1;
+      let pos = leftPos;
+      
+      while (pos < str.length && depth > 0) {
+        if (str.slice(pos, pos + 5) === '\\left') {
+          depth++;
+          pos += 5;
+        } else if (str.slice(pos, pos + 6) === '\\right') {
+          depth--;
+          if (depth === 0) {
+            pos += 6;
+            if (pos < str.length) pos++; // Скобка после \right
+            return pos;
+          }
+          pos += 6;
+        } else {
+          pos++;
+        }
+      }
+      
+      return -1;
+    };
+    
+    // Парсим LaTeX выражения
+    const parts: Array<{ type: 'text' | 'latex', content: string }> = [];
+    let currentIndex = 0;
+    
+    for (let i = 0; i < text.length; i++) {
+      // Специальная обработка для \left
+      if (text.slice(i, i + 5) === '\\left') {
+        if (i > currentIndex) {
+          parts.push({ type: 'text', content: text.slice(currentIndex, i) });
+        }
+        
+        const rightEnd = findMatchingRight(text, i + 5);
+        
+        if (rightEnd !== -1) {
+          let latexEnd = rightEnd;
+          
+          // Проверяем ^ или _ после \right
+          while (latexEnd < text.length && (text[latexEnd] === '^' || text[latexEnd] === '_')) {
+            latexEnd++;
+            if (latexEnd < text.length && text[latexEnd] === '{') {
+              const closingBrace = findMatchingBrace(text, latexEnd);
+              if (closingBrace === -1) break;
+              latexEnd = closingBrace + 1;
+            } else if (latexEnd < text.length && /[a-zA-Z0-9]/.test(text[latexEnd])) {
+              latexEnd++;
+            }
+          }
+          
+          let latexContent = text.slice(i, latexEnd);
+          // Добавляем \displaystyle к формулам с дробями внутри \left...\right
+          if (latexContent.includes('\\frac') && !latexContent.includes('\\displaystyle')) {
+            latexContent = '\\displaystyle ' + latexContent;
+          }
+          parts.push({ type: 'latex', content: latexContent });
+          i = latexEnd - 1;
+          currentIndex = latexEnd;
+          continue;
+        }
+      }
+      
+      // Обработка символов с индексами/степенями: a_{18}, x^2, a19 (автоматически), etc.
+      if (i < text.length - 1 && /[a-zA-Z]/.test(text[i])) {
+        // Проверяем, что после буквы идет _ или ^ или цифры
+        if (text[i + 1] === '_' || text[i + 1] === '^' || /[0-9]/.test(text[i + 1])) {
+          if (i > currentIndex) {
+            parts.push({ type: 'text', content: text.slice(currentIndex, i) });
+          }
+          
+          let latexStart = i;
+          let latexEnd = i + 1;
+          
+          // Случай 1: Явные _ или ^
+          if (text[i + 1] === '_' || text[i + 1] === '^') {
+            // Обрабатываем все индексы и степени
+            while (latexEnd < text.length && (text[latexEnd] === '_' || text[latexEnd] === '^')) {
+              latexEnd++; // Пропускаем _ или ^
+              
+              if (latexEnd < text.length && text[latexEnd] === '{') {
+                const closingBrace = findMatchingBrace(text, latexEnd);
+                if (closingBrace !== -1) {
+                  latexEnd = closingBrace + 1;
+                } else {
+                  break;
+                }
+              } else if (latexEnd < text.length && /[a-zA-Z0-9]/.test(text[latexEnd])) {
+                latexEnd++;
+              } else {
+                break;
+              }
+            }
+          }
+          // Случай 2: Цифры сразу после буквы (a19 -> a_{19})
+          else if (/[0-9]/.test(text[i + 1])) {
+            // Собираем все последующие цифры
+            while (latexEnd < text.length && /[0-9]/.test(text[latexEnd])) {
+              latexEnd++;
+            }
+            
+            // Преобразуем a19 в a_{19}
+            const letter = text[i];
+            const numbers = text.slice(i + 1, latexEnd);
+            const latexContent = `${letter}_{${numbers}}`;
+            
+            console.log('Auto-converted to subscript:', text.slice(latexStart, latexEnd), '->', latexContent);
+            parts.push({ type: 'latex', content: latexContent });
+            i = latexEnd - 1;
+            currentIndex = latexEnd;
+            continue;
+          }
+          
+          const latexContent = text.slice(latexStart, latexEnd);
+          console.log('Parsed subscript/superscript:', latexContent);
+          parts.push({ type: 'latex', content: latexContent });
+          i = latexEnd - 1;
+          currentIndex = latexEnd;
+          continue;
+        }
+      }
+      
+      // Обработка LaTeX команд, начинающихся с \
+      if (text[i] === '\\' && i + 1 < text.length && /[a-zA-Z]/.test(text[i + 1])) {
+        if (i > currentIndex) {
+          parts.push({ type: 'text', content: text.slice(currentIndex, i) });
+        }
+        
+        let cmdEnd = i + 1;
+        while (cmdEnd < text.length && /[a-zA-Z]/.test(text[cmdEnd])) {
+          cmdEnd++;
+        }
+        
+        let latexEnd = cmdEnd;
+        
+        // Ищем аргументы в фигурных скобках
+        while (latexEnd < text.length && text[latexEnd] === '{') {
+          const closingBrace = findMatchingBrace(text, latexEnd);
+          if (closingBrace === -1) break;
+          latexEnd = closingBrace + 1;
+        }
+        
+        // Если после команды идет ^ или _
+        while (latexEnd < text.length && (text[latexEnd] === '^' || text[latexEnd] === '_')) {
+          latexEnd++;
+          if (latexEnd < text.length && text[latexEnd] === '{') {
+            const closingBrace = findMatchingBrace(text, latexEnd);
+            if (closingBrace === -1) break;
+            latexEnd = closingBrace + 1;
+          } else if (latexEnd < text.length && /[a-zA-Z0-9]/.test(text[latexEnd])) {
+            latexEnd++;
+          }
+        }
+        
+        let latexContent = text.slice(i, latexEnd);
+        // Добавляем \displaystyle к дробям для нормального отображения
+        if (latexContent.includes('\\frac') && !latexContent.includes('\\displaystyle')) {
+          latexContent = '\\displaystyle ' + latexContent;
+        }
+        parts.push({ type: 'latex', content: latexContent });
+        i = latexEnd - 1;
+        currentIndex = latexEnd;
+      }
+    }
+    
+    // Добавляем оставшийся текст
+    if (currentIndex < text.length) {
+      parts.push({ type: 'text', content: text.slice(currentIndex) });
+    }
+    
+    // Если не нашли LaTeX части, рендерим весь текст как есть
+    if (parts.length === 0 || parts.every(p => p.type === 'text')) {
+      return <span>{text}</span>;
+    }
+    
+    // Рендерим все части
+    return (
+      <>
+        {parts.map((part, index) => {
+          if (part.type === 'latex') {
+            try {
+              return <InlineMath key={index} math={part.content} />;
+            } catch (error) {
+              console.error('Error rendering LaTeX:', part.content, error);
+              return <span key={index} className="text-red-500">{part.content}</span>;
+            }
+          } else {
+            return <span key={index}>{part.content}</span>;
+          }
+        })}
+      </>
+    );
   };
 
   // Закрыть dropdown при клике вне его
@@ -188,47 +432,63 @@ export default function Home() {
       {/* Модальное окно с вопросами */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="relative w-full max-w-4xl max-h-[90vh] bg-white rounded-2xl shadow-2xl overflow-hidden">
+          <div className="relative w-full max-w-5xl max-h-[90vh] bg-white rounded-2xl shadow-2xl overflow-hidden">
             {/* Заголовок модального окна */}
-            <div className="sticky top-0 bg-gradient-to-r from-amber-600 to-orange-700 px-6 py-4 flex items-center justify-between z-10">
-              <div className="flex items-center gap-3">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-6 w-6 text-white"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
+            <div className="sticky top-0 bg-white px-6 py-4 z-10 border-b-2 border-gray-300">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="h-6 w-6 text-gray-800"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+                    />
+                  </svg>
+                  <h2 className="text-xl font-bold text-gray-900">{selectedSubject}</h2>
+                </div>
+                <button
+                  onClick={() => setIsModalOpen(false)}
+                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-                  />
-                </svg>
-                <h2 className="text-xl font-bold text-white">{selectedSubject}</h2>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="h-6 w-6 text-gray-700"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
               </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-6 w-6 text-white"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+              
+              {/* Заголовки колонок */}
+              <div className="grid grid-cols-2 gap-6">
+                <div className="text-center">
+                  <h3 className="text-xl font-bold text-gray-900 underline decoration-2 underline-offset-4">
+                    А ТИЛКЕСИ
+                  </h3>
+                </div>
+                <div className="text-center">
+                  <h3 className="text-xl font-bold text-gray-900 underline decoration-2 underline-offset-4">
+                    Б ТИЛКЕСИ
+                  </h3>
+                </div>
+              </div>
             </div>
 
             {/* Список вопросов */}
-            <div className="overflow-y-auto max-h-[calc(90vh-80px)] p-6">
+            <div className="overflow-y-auto max-h-[calc(90vh-160px)] p-6 bg-gray-50">
               {loading ? (
                 <div className="flex items-center justify-center py-20">
-                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-600"></div>
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-800"></div>
                 </div>
               ) : questions.length === 0 ? (
                 <div className="text-center py-20 text-gray-500">
@@ -249,83 +509,80 @@ export default function Home() {
                   <p className="text-lg font-medium">Суроолор табылган жок</p>
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-8">
                   {questions.map((question, index) => (
                     <div
                       key={question.id}
-                      className="group bg-gradient-to-r from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 rounded-xl p-5 border border-amber-200 hover:border-amber-300 transition-all duration-200 hover:shadow-lg"
+                      className="bg-white rounded-lg p-8"
                     >
-                      <div className="flex items-start gap-4">
-                        {/* Номер вопроса */}
-                        <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-r from-amber-600 to-orange-700 text-white font-bold flex items-center justify-center text-lg">
-                          {index + 1}
-                        </div>
-                        
-                        {/* Текст вопроса */}
-                        <div className="flex-1">
-                          {/* Текст для чтения (если есть) */}
-                          {question.readingText && (
-                            <div className="mb-4 p-4 bg-white/60 rounded-lg border border-amber-200">
-                              <p className="text-sm font-semibold text-amber-800 mb-2">Текст для чтения:</p>
-                              <div className="text-gray-700 text-base leading-relaxed">
-                                {renderLatexText(question.readingText.text)}
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Текст вопроса */}
-                          {question.questionText && (
-                            <div className="text-gray-800 text-lg leading-relaxed mb-3">
-                              {renderLatexText(question.questionText)}
-                            </div>
-                          )}
-
-                          {/* Картинка вопроса */}
-                          {question.imageUrl && (
-                            <div className="mb-3">
-                              <img
-                                src={question.imageUrl}
-                                alt={`Question ${index + 1}`}
-                                className="max-w-full h-auto rounded-lg"
-                              />
-                            </div>
-                          )}
-
-                          {/* Варианты ответов */}
-                          {question.options.length > 0 && (
-                            <div className="mt-4 space-y-2">
-                              {question.options.map((option, optIndex) => (
-                                <div
-                                  key={option.id}
-                                  className="flex items-start gap-3 p-3 bg-white/40 rounded-lg hover:bg-white/60 transition-colors"
-                                >
-                                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-amber-200 text-amber-800 font-semibold text-sm flex items-center justify-center">
-                                    {String.fromCharCode(65 + optIndex)}
-                                  </span>
-                                  <div className="flex-1">
-                                    {option.textValue && (
-                                      <div className="text-gray-700">
-                                        {renderLatexText(option.textValue)}
-                                      </div>
-                                    )}
-                                    {option.imageUrl && (
-                                      <img
-                                        src={option.imageUrl}
-                                        alt={`Option ${String.fromCharCode(65 + optIndex)}`}
-                                        className="max-w-xs h-auto rounded"
-                                      />
-                                    )}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-
-                          {/* Баллы */}
-                          <div className="mt-3 text-sm text-amber-700 font-medium">
-                            Баллы: {question.points}
+                      {/* Текст для чтения (если есть) */}
+                      {question.readingText && (
+                        <div className="mb-6 p-5 bg-gray-50 rounded-lg border border-gray-300">
+                          <div className="text-gray-800 text-base leading-relaxed">
+                            {renderLatexText(question.readingText.text)}
                           </div>
                         </div>
+                      )}
+
+                      {/* Текст вопроса (если есть) */}
+                      {question.questionText && (
+                        <div className="mb-6 text-gray-800 text-lg leading-relaxed text-center">
+                          {renderLatexText(question.questionText)}
+                        </div>
+                      )}
+
+                      {/* Картинка вопроса */}
+                      {question.imageUrl && (
+                        <div className="mb-6 flex justify-center">
+                          <img
+                            src={question.imageUrl}
+                            alt={`Question ${index + 1}`}
+                            className="max-w-full h-auto rounded-lg"
+                          />
+                        </div>
+                      )}
+
+                      {/* Номер вопроса и варианты */}
+                      <div className="flex items-start gap-6">
+                        <div className="flex-shrink-0 text-2xl font-bold text-gray-900 pt-2">
+                          {index + 1}.
+                        </div>
+
+                        {/* Варианты ответов в две колонки (только первые 2 варианта) */}
+                        {question.options.length > 0 && (
+                          <div className="flex-1 grid grid-cols-2 gap-6">
+                            {question.options
+                              .sort((a, b) => a.id - b.id)
+                              .slice(0, 2)
+                              .map((option, optIndex) => (
+                                <div
+                                  key={option.id}
+                                  className="border-2 border-gray-900 rounded p-4 min-h-[100px] flex items-center justify-center text-center"
+                                >
+                                  {option.textValue && (
+                                    <div className="text-gray-900 text-lg">
+                                      {renderLatexText(option.textValue)}
+                                    </div>
+                                  )}
+                                  {option.imageUrl && (
+                                    <img
+                                      src={option.imageUrl}
+                                      alt={`Option ${String.fromCharCode(65 + optIndex)}`}
+                                      className="max-w-full h-auto"
+                                    />
+                                  )}
+                                </div>
+                              ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Разделительная линия */}
+                      <div className="mt-6 border-t-2 border-gray-900"></div>
+
+                      {/* Баллы */}
+                      <div className="mt-3 text-sm text-gray-600 font-medium">
+                        Баллы: {question.points}
                       </div>
                     </div>
                   ))}
