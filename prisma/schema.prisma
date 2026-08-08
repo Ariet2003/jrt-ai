@@ -1,0 +1,73 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Енум для типов вопросов
+enum QuestionType {
+  MAT1                    // Математика 1
+  MAT2                    // Математика 2
+  ANALOGY                 // Аналогия
+  READING_COMPREHENSION   // Чтение и понимание
+  GRAMMAR                 // Грамматика
+}
+
+// Таблица вопросов
+model Question {
+  id            Int          @id @default(autoincrement())
+  questionText  String?      @map("question_text") @db.Text  // Текст вопроса (необязательно, может быть только картинка)
+  imageUrl      String?      @map("image_url")              // Ссылка на картинку (необязательно)
+  questionType  QuestionType @map("question_type")          // Тип вопроса
+  points        Int          @default(1)                    // Балл за вопрос
+  
+  // Связь с текстами для чтения (только для типа READING_COMPREHENSION)
+  readingTextId Int?         @map("reading_text_id")
+  readingText   ReadingText? @relation(fields: [readingTextId], references: [id], onDelete: Cascade)
+  
+  // Связь с вариантами ответов
+  options       Option[]
+  
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  @@map("questions")
+}
+
+// Таблица текстов для чтения и понимания
+model ReadingText {
+  id        Int        @id @default(autoincrement())
+  text      String     @db.Text                      // Текст для чтения
+  
+  // Связь с вопросами
+  questions Question[]
+  
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  @@map("reading_texts")
+}
+
+// Таблица вариантов ответов
+model Option {
+  id         Int      @id @default(autoincrement())
+  questionId Int      @map("question_id")
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  
+  // Значение может быть текстом или картинкой (оба необязательные)
+  textValue  String?  @map("text_value") @db.Text   // Текстовое значение (необязательно)
+  imageUrl   String?  @map("image_url")             // Ссылка на картинку (необязательно)
+  
+  isCorrect  Boolean  @default(false) @map("is_correct")  // Правильный ли ответ
+  
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("options")
+  @@index([questionId])
+}
