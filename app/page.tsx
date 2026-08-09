@@ -469,19 +469,21 @@ export default function Home() {
                 </button>
               </div>
               
-              {/* Заголовки колонок */}
-              <div className="grid grid-cols-2 gap-6">
-                <div className="text-center">
-                  <h3 className="text-xl font-bold text-gray-900 underline decoration-2 underline-offset-4">
-                    А ТИЛКЕСИ
-                  </h3>
+              {/* Заголовки колонок - только для Математика 1 */}
+              {selectedSubject === "Математика 1" && (
+                <div className="grid grid-cols-2 gap-6">
+                  <div className="text-center">
+                    <h3 className="text-xl font-bold text-gray-900 underline decoration-2 underline-offset-4">
+                      А ТИЛКЕСИ
+                    </h3>
+                  </div>
+                  <div className="text-center">
+                    <h3 className="text-xl font-bold text-gray-900 underline decoration-2 underline-offset-4">
+                      Б ТИЛКЕСИ
+                    </h3>
+                  </div>
                 </div>
-                <div className="text-center">
-                  <h3 className="text-xl font-bold text-gray-900 underline decoration-2 underline-offset-4">
-                    Б ТИЛКЕСИ
-                  </h3>
-                </div>
-              </div>
+              )}
             </div>
 
             {/* Список вопросов */}
@@ -510,7 +512,11 @@ export default function Home() {
                 </div>
               ) : (
                 <div className="space-y-8">
-                  {questions.map((question, index) => (
+                  {questions.map((question, index) => {
+                    // Для Математика 2 нумерация начинается с 31
+                    const questionNumber = selectedSubject === "Математика 2" ? index + 31 : index + 1;
+                    
+                    return (
                     <div
                       key={question.id}
                       className="bg-white rounded-lg p-8"
@@ -524,56 +530,135 @@ export default function Home() {
                         </div>
                       )}
 
-                      {/* Текст вопроса (если есть) */}
-                      {question.questionText && (
-                        <div className="mb-6 text-gray-800 text-lg leading-relaxed text-center">
-                          {renderLatexText(question.questionText)}
-                        </div>
-                      )}
-
-                      {/* Картинка вопроса */}
+                      {/* Картинка вопроса - показываем сверху перед текстом */}
                       {question.imageUrl && (
                         <div className="mb-6 flex justify-center">
                           <img
                             src={question.imageUrl}
-                            alt={`Question ${index + 1}`}
+                            alt={`Question ${questionNumber}`}
                             className="max-w-full h-auto rounded-lg"
                           />
                         </div>
                       )}
 
+                      {/* Для Математика 2 - номер вопроса перед текстом */}
+                      {selectedSubject === "Математика 2" && (
+                        <div className="mb-4">
+                          <span className="text-2xl font-bold text-gray-900 mr-4">
+                            {questionNumber}.
+                          </span>
+                          {question.questionText && (
+                            <span className="text-gray-800 text-lg leading-relaxed whitespace-pre-line">
+                              {renderLatexText(question.questionText)}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Для остальных - текст вопроса по центру */}
+                      {selectedSubject !== "Математика 2" && question.questionText && (
+                        <div className="mb-6 text-gray-800 text-lg leading-relaxed text-center">
+                          {renderLatexText(question.questionText)}
+                        </div>
+                      )}
+
                       {/* Номер вопроса и варианты */}
                       <div className="flex items-start gap-6">
-                        <div className="flex-shrink-0 text-2xl font-bold text-gray-900 pt-2">
-                          {index + 1}.
-                        </div>
-
-                        {/* Варианты ответов в две колонки (только первые 2 варианта) */}
-                        {question.options.length > 0 && (
-                          <div className="flex-1 grid grid-cols-2 gap-6">
-                            {question.options
-                              .sort((a, b) => a.id - b.id)
-                              .slice(0, 2)
-                              .map((option, optIndex) => (
-                                <div
-                                  key={option.id}
-                                  className="border-2 border-gray-900 rounded p-4 min-h-[100px] flex items-center justify-center text-center"
-                                >
-                                  {option.textValue && (
-                                    <div className="text-gray-900 text-lg">
-                                      {renderLatexText(option.textValue)}
-                                    </div>
-                                  )}
-                                  {option.imageUrl && (
-                                    <img
-                                      src={option.imageUrl}
-                                      alt={`Option ${String.fromCharCode(65 + optIndex)}`}
-                                      className="max-w-full h-auto"
-                                    />
-                                  )}
-                                </div>
-                              ))}
+                        {/* Номер вопроса - только для не-Математика 2 */}
+                        {selectedSubject !== "Математика 2" && (
+                          <div className="flex-shrink-0 text-2xl font-bold text-gray-900 pt-2">
+                            {questionNumber}.
                           </div>
+                        )}
+
+                        {/* Варианты ответов */}
+                        {question.options.length > 0 && (
+                          <>
+                            {/* Для Математика 1 - две колонки с рамками (только первые 2 варианта) */}
+                            {selectedSubject === "Математика 1" && (
+                              <div className="flex-1 grid grid-cols-2 gap-6">
+                                {question.options
+                                  .sort((a, b) => a.id - b.id)
+                                  .slice(0, 2)
+                                  .map((option, optIndex) => (
+                                    <div
+                                      key={option.id}
+                                      className="border-2 border-gray-900 rounded p-4 min-h-[100px] flex items-center justify-center text-center"
+                                    >
+                                      {option.textValue && (
+                                        <div className="text-gray-900 text-lg">
+                                          {renderLatexText(option.textValue)}
+                                        </div>
+                                      )}
+                                      {option.imageUrl && (
+                                        <img
+                                          src={option.imageUrl}
+                                          alt={`Option ${String.fromCharCode(65 + optIndex)}`}
+                                          className="max-w-full h-auto"
+                                        />
+                                      )}
+                                    </div>
+                                  ))}
+                              </div>
+                            )}
+
+                            {/* Для Математика 2 - вертикальный список без рамок (все 5 вариантов) */}
+                            {selectedSubject === "Математика 2" && (
+                              <div className="flex-1 space-y-3">
+                                {question.options
+                                  .sort((a, b) => a.id - b.id)
+                                  .map((option, optIndex) => (
+                                    <div key={option.id} className="flex items-start gap-3">
+                                      <span className="text-gray-900 font-medium text-lg">
+                                        ({['А', 'Б', 'В', 'Г', 'Д'][optIndex]})
+                                      </span>
+                                      <div className="flex-1">
+                                        {option.textValue && (
+                                          <div className="text-gray-900 text-lg">
+                                            {renderLatexText(option.textValue)}
+                                          </div>
+                                        )}
+                                        {option.imageUrl && (
+                                          <img
+                                            src={option.imageUrl}
+                                            alt={`Option ${['А', 'Б', 'В', 'Г', 'Д'][optIndex]}`}
+                                            className="max-w-full h-auto"
+                                          />
+                                        )}
+                                      </div>
+                                    </div>
+                                  ))}
+                              </div>
+                            )}
+
+                            {/* Для остальных предметов - старый формат */}
+                            {selectedSubject !== "Математика 1" && selectedSubject !== "Математика 2" && (
+                              <div className="flex-1 grid grid-cols-2 gap-6">
+                                {question.options
+                                  .sort((a, b) => a.id - b.id)
+                                  .slice(0, 2)
+                                  .map((option, optIndex) => (
+                                    <div
+                                      key={option.id}
+                                      className="border-2 border-gray-900 rounded p-4 min-h-[100px] flex items-center justify-center text-center"
+                                    >
+                                      {option.textValue && (
+                                        <div className="text-gray-900 text-lg">
+                                          {renderLatexText(option.textValue)}
+                                        </div>
+                                      )}
+                                      {option.imageUrl && (
+                                        <img
+                                          src={option.imageUrl}
+                                          alt={`Option ${String.fromCharCode(65 + optIndex)}`}
+                                          className="max-w-full h-auto"
+                                        />
+                                      )}
+                                    </div>
+                                  ))}
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
 
@@ -588,13 +673,14 @@ export default function Home() {
                         <div className="text-sm text-green-700 font-semibold">
                           Правильный ответ: {question.options
                             .sort((a, b) => a.id - b.id)
-                            .map((option, idx) => option.isCorrect ? ['А', 'Б', 'В', 'Г'][idx] : null)
+                            .map((option, idx) => option.isCorrect ? ['А', 'Б', 'В', 'Г', 'Д'][idx] : null)
                             .filter(Boolean)
                             .join(', ') || 'Не указан'}
                         </div>
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               )}
             </div>
