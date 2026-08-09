@@ -541,14 +541,14 @@ export default function Home() {
                         </div>
                       )}
 
-                      {/* Для Математика 2 - номер вопроса перед текстом */}
-                      {selectedSubject === "Математика 2" && (
+                      {/* Для Математика 2 и Аналогий - номер вопроса перед текстом */}
+                      {(selectedSubject === "Математика 2" || selectedSubject === "Окшоштуктар жана сүйлөмдөрдү толуктоо") && (
                         <div className="mb-4">
                           <span className="text-2xl font-bold text-gray-900 mr-4">
                             {questionNumber}.
                           </span>
                           {question.questionText && (
-                            <span className="text-gray-800 text-lg leading-relaxed whitespace-pre-line">
+                            <span className={`text-gray-800 text-lg leading-relaxed whitespace-pre-line ${selectedSubject === "Окшоштуктар жана сүйлөмдөрдү толуктоо" ? "font-bold" : ""}`}>
                               {renderLatexText(question.questionText)}
                             </span>
                           )}
@@ -556,7 +556,7 @@ export default function Home() {
                       )}
 
                       {/* Для остальных - текст вопроса по центру */}
-                      {selectedSubject !== "Математика 2" && question.questionText && (
+                      {selectedSubject !== "Математика 2" && selectedSubject !== "Окшоштуктар жана сүйлөмдөрдү толуктоо" && question.questionText && (
                         <div className="mb-6 text-gray-800 text-lg leading-relaxed text-center">
                           {renderLatexText(question.questionText)}
                         </div>
@@ -564,8 +564,8 @@ export default function Home() {
 
                       {/* Номер вопроса и варианты */}
                       <div className="flex items-start gap-6">
-                        {/* Номер вопроса - только для не-Математика 2 */}
-                        {selectedSubject !== "Математика 2" && (
+                        {/* Номер вопроса - только для не-Математика 2 и не-Аналогий */}
+                        {selectedSubject !== "Математика 2" && selectedSubject !== "Окшоштуктар жана сүйлөмдөрдү толуктоо" && (
                           <div className="flex-shrink-0 text-2xl font-bold text-gray-900 pt-2">
                             {questionNumber}.
                           </div>
@@ -602,8 +602,8 @@ export default function Home() {
                               </div>
                             )}
 
-                            {/* Для Математика 2 - вертикальный список без рамок (все 5 вариантов) */}
-                            {selectedSubject === "Математика 2" && (
+                            {/* Для Математика 2 и Аналогий - вертикальный список без рамок */}
+                            {(selectedSubject === "Математика 2" || selectedSubject === "Окшоштуктар жана сүйлөмдөрдү толуктоо") && (
                               <div className="flex-1 space-y-3">
                                 {question.options
                                   .sort((a, b) => a.id - b.id)
@@ -632,7 +632,7 @@ export default function Home() {
                             )}
 
                             {/* Для остальных предметов - старый формат */}
-                            {selectedSubject !== "Математика 1" && selectedSubject !== "Математика 2" && (
+                            {selectedSubject !== "Математика 1" && selectedSubject !== "Математика 2" && selectedSubject !== "Окшоштуктар жана сүйлөмдөрдү толуктоо" && (
                               <div className="flex-1 grid grid-cols-2 gap-6">
                                 {question.options
                                   .sort((a, b) => a.id - b.id)
