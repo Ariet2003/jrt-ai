@@ -111,6 +111,23 @@ export default function Home() {
     });
   };
 
+  // Рендеринг текста с обработкой *курсива* для грамматики
+  const renderGrammarText = (text: string) => {
+    if (!text) return null;
+    
+    // Разбиваем текст по *текст*
+    const parts = text.split(/(\*[^*]+\*)/g);
+    
+    return parts.map((part, index) => {
+      if (part.startsWith('*') && part.endsWith('*')) {
+        // Убираем звездочки и делаем текст курсивным
+        const italicText = part.slice(1, -1);
+        return <em key={index}>{italicText}</em>;
+      }
+      return <span key={index}>{part}</span>;
+    });
+  };
+
   // Рендеринг текста с LaTeX
   const renderLatexText = (text: string) => {
     if (!text) return null;
@@ -776,22 +793,25 @@ export default function Home() {
                         </div>
                       )}
 
-                      {/* Для Математика 2 и Аналогий - номер вопроса перед текстом */}
-                      {(selectedSubject === "Математика 2" || selectedSubject === "Окшоштуктар жана сүйлөмдөрдү толуктоо") && (
+                      {/* Для Математика 2, Аналогий и Грамматики - номер вопроса перед текстом */}
+                      {(selectedSubject === "Математика 2" || selectedSubject === "Окшоштуктар жана сүйлөмдөрдү толуктоо" || selectedSubject === "Кыргыз тилинин практикалык грамматикасы") && (
                         <div className="mb-4">
                           <span className="text-2xl font-bold text-gray-900 mr-4">
                             {questionNumber}.
                           </span>
                           {question.questionText && (
-                            <span className={`text-gray-800 text-lg leading-relaxed whitespace-pre-line ${selectedSubject === "Окшоштуктар жана сүйлөмдөрдү толуктоо" ? "font-bold" : ""}`}>
-                              {renderLatexText(question.questionText)}
+                            <span className={`text-gray-800 text-lg leading-relaxed whitespace-pre-line ${(selectedSubject === "Окшоштуктар жана сүйлөмдөрдү толуктоо" || selectedSubject === "Кыргыз тилинин практикалык грамматикасы") ? "font-bold" : ""}`}>
+                              {selectedSubject === "Кыргыз тилинин практикалык грамматикасы" 
+                                ? renderGrammarText(question.questionText)
+                                : renderLatexText(question.questionText)
+                              }
                             </span>
                           )}
                         </div>
                       )}
 
                       {/* Для остальных - текст вопроса по центру */}
-                      {selectedSubject !== "Математика 2" && selectedSubject !== "Окшоштуктар жана сүйлөмдөрдү толуктоо" && question.questionText && (
+                      {selectedSubject !== "Математика 2" && selectedSubject !== "Окшоштуктар жана сүйлөмдөрдү толуктоо" && selectedSubject !== "Кыргыз тилинин практикалык грамматикасы" && question.questionText && (
                         <div className="mb-6 text-gray-800 text-lg leading-relaxed text-center">
                           {renderLatexText(question.questionText)}
                         </div>
@@ -799,8 +819,8 @@ export default function Home() {
 
                       {/* Номер вопроса и варианты */}
                       <div className="flex items-start gap-6">
-                        {/* Номер вопроса - только для не-Математика 2 и не-Аналогий */}
-                        {selectedSubject !== "Математика 2" && selectedSubject !== "Окшоштуктар жана сүйлөмдөрдү толуктоо" && (
+                        {/* Номер вопроса - только для не-Математика 2, не-Аналогий и не-Грамматики */}
+                        {selectedSubject !== "Математика 2" && selectedSubject !== "Окшоштуктар жана сүйлөмдөрдү толуктоо" && selectedSubject !== "Кыргыз тилинин практикалык грамматикасы" && (
                           <div className="flex-shrink-0 text-2xl font-bold text-gray-900 pt-2">
                             {questionNumber}.
                           </div>
@@ -837,7 +857,7 @@ export default function Home() {
                               </div>
                             )}
 
-                            {/* Для Математика 2 и Аналогий - вертикальный список без рамок */}
+                            {/* Для Математика 2 и Аналогий - вертикальный список с метками */}
                             {(selectedSubject === "Математика 2" || selectedSubject === "Окшоштуктар жана сүйлөмдөрдү толуктоо") && (
                               <div className="flex-1 space-y-3">
                                 {question.options
@@ -866,8 +886,34 @@ export default function Home() {
                               </div>
                             )}
 
+                            {/* Для Грамматики - вертикальный список без меток (метки в БД) */}
+                            {selectedSubject === "Кыргыз тилинин практикалык грамматикасы" && (
+                              <div className="flex-1 space-y-3">
+                                {question.options
+                                  .sort((a, b) => a.id - b.id)
+                                  .map((option) => (
+                                    <div key={option.id} className="flex items-start">
+                                      <div className="flex-1">
+                                        {option.textValue && (
+                                          <div className="text-gray-900 text-lg">
+                                            {renderGrammarText(option.textValue)}
+                                          </div>
+                                        )}
+                                        {option.imageUrl && (
+                                          <img
+                                            src={option.imageUrl}
+                                            alt={`Option ${option.id}`}
+                                            className="max-w-full h-auto"
+                                          />
+                                        )}
+                                      </div>
+                                    </div>
+                                  ))}
+                              </div>
+                            )}
+
                             {/* Для остальных предметов - старый формат */}
-                            {selectedSubject !== "Математика 1" && selectedSubject !== "Математика 2" && selectedSubject !== "Окшоштуктар жана сүйлөмдөрдү толуктоо" && (
+                            {selectedSubject !== "Математика 1" && selectedSubject !== "Математика 2" && selectedSubject !== "Окшоштуктар жана сүйлөмдөрдү толуктоо" && selectedSubject !== "Кыргыз тилинин практикалык грамматикасы" && (
                               <div className="flex-1 grid grid-cols-2 gap-6">
                                 {question.options
                                   .sort((a, b) => a.id - b.id)
