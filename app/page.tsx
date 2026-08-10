@@ -72,6 +72,45 @@ export default function Home() {
     await loadQuestions(subject);
   };
 
+  // Рендеринг текста с обработкой *жирного текста* и ____ как линии
+  const renderReadingText = (text: string) => {
+    // Сначала разделяем по линиям (4 или более подчеркиваний)
+    const lines = text.split('\n');
+    
+    return lines.map((line, lineIndex) => {
+      // Проверяем, является ли строка линией (только подчеркивания)
+      if (/^_{4,}$/.test(line.trim())) {
+        return (
+          <div key={lineIndex}>
+            <hr className="border-t-2 border-gray-400 my-2" />
+          </div>
+        );
+      }
+      
+      // Обрабатываем *жирный текст* и заменяем ____ внутри строки на линию
+      const parts = line.split(/(\*[^*]+\*|_{4,})/g);
+      
+      const processedParts = parts.map((part, index) => {
+        if (part.startsWith('*') && part.endsWith('*')) {
+          // Убираем звездочки и делаем текст жирным
+          const boldText = part.slice(1, -1);
+          return <strong key={`${lineIndex}-${index}`}>{boldText}</strong>;
+        } else if (/^_{4,}$/.test(part)) {
+          // Заменяем подчеркивания на линию
+          return <span key={`${lineIndex}-${index}`} className="inline-block border-b-2 border-gray-400 w-32 mx-1 align-middle"></span>;
+        }
+        return <span key={`${lineIndex}-${index}`}>{part}</span>;
+      });
+      
+      return (
+        <div key={lineIndex}>
+          {processedParts}
+          {lineIndex < lines.length - 1 && '\n'}
+        </div>
+      );
+    });
+  };
+
   // Рендеринг текста с LaTeX
   const renderLatexText = (text: string) => {
     if (!text) return null;
@@ -510,7 +549,203 @@ export default function Home() {
                   </svg>
                   <p className="text-lg font-medium">Суроолор табылган жок</p>
                 </div>
+              ) : selectedSubject === "Окуп жана түшүнүү" ? (
+                // Специальная логика для "Окуп жана түшүнүү" - группируем по readingText
+                <div className="space-y-8">
+                  {(() => {
+                    // Группируем вопросы по readingText ID
+                    const grouped: { [key: string]: Question[] } = {};
+                    const noTextQuestions: Question[] = [];
+                    
+                    questions.forEach((q) => {
+                      if (q.readingText) {
+                        const textId = q.readingText.id.toString();
+                        if (!grouped[textId]) {
+                          grouped[textId] = [];
+                        }
+                        grouped[textId].push(q);
+                      } else {
+                        noTextQuestions.push(q);
+                      }
+                    });
+
+                    return (
+                      <>
+                        {/* Отображаем группы вопросов с одинаковым текстом */}
+                        {Object.entries(grouped).map(([textId, questionsGroup], groupIndex) => (
+                          <div key={textId} className="bg-white rounded-lg p-8 space-y-8">
+                            {/* Заголовок группы текстов */}
+                            <div className="text-center mb-4">
+                              <h3 className="text-xl font-bold text-gray-900 border-b-2 border-gray-300 pb-2">
+                                Текст {groupIndex + 1}
+                              </h3>
+                            </div>
+
+                            {/* Текст для чтения - показываем только один раз */}
+                            <div className="mb-6 p-5 bg-gray-50 rounded-lg border border-gray-300">
+                              <div className="text-gray-800 text-sm leading-relaxed whitespace-pre-wrap font-mono columns-2 gap-6">
+                                {renderReadingText(questionsGroup[0].readingText!.text)}
+                              </div>
+                            </div>
+
+                            {/* Все вопросы для этого текста */}
+                            {questionsGroup.map((question, groupIndex) => {
+                              const questionNumber = questions.indexOf(question) + 1;
+                              return (
+                                <div key={question.id}>
+                                  {groupIndex > 0 && <div className="border-t-2 border-gray-300 mb-8 mt-8"></div>}
+                                  
+                                  {/* Картинка вопроса */}
+                                  {question.imageUrl && (
+                                    <div className="mb-6 flex justify-center">
+                                      <img
+                                        src={question.imageUrl}
+                                        alt={`Question ${questionNumber}`}
+                                        className="max-w-full h-auto rounded-lg"
+                                      />
+                                    </div>
+                                  )}
+
+                                  {/* Вопрос в одну строку с номером */}
+                                  <div className="flex items-start gap-4 mb-4">
+                                    <div className="flex-shrink-0 text-2xl font-bold text-gray-900">
+                                      {questionNumber}.
+                                    </div>
+                                    <div className="flex-1">
+                                      {/* Текст вопроса */}
+                                      {question.questionText && (
+                                        <div className="text-gray-800 text-lg mb-4">
+                                          {renderLatexText(question.questionText)}
+                                        </div>
+                                      )}
+
+                                      {/* Варианты ответов - вертикальный список */}
+                                      {question.options.length > 0 && (
+                                        <div className="space-y-2">
+                                          {question.options
+                                            .sort((a, b) => a.id - b.id)
+                                            .map((option, optIndex) => (
+                                              <div key={option.id} className="flex items-start gap-2">
+                                                <span className="text-gray-900 font-medium text-lg">
+                                                  ({['А', 'Б', 'В', 'Г', 'Д'][optIndex]})
+                                                </span>
+                                                <div className="flex-1">
+                                                  {option.textValue && (
+                                                    <div className="text-gray-900 text-lg">
+                                                      {renderLatexText(option.textValue)}
+                                                    </div>
+                                                  )}
+                                                  {option.imageUrl && (
+                                                    <img
+                                                      src={option.imageUrl}
+                                                      alt={`Option ${['А', 'Б', 'В', 'Г', 'Д'][optIndex]}`}
+                                                      className="max-w-full h-auto"
+                                                    />
+                                                  )}
+                                                </div>
+                                              </div>
+                                            ))}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  {/* Баллы и правильный ответ */}
+                                  <div className="mt-3 flex items-center justify-between text-sm">
+                                    <div className="text-gray-600 font-medium">
+                                      Баллы: {question.points}
+                                    </div>
+                                    <div className="text-green-700 font-semibold">
+                                      Правильный ответ: {question.options
+                                        .sort((a, b) => a.id - b.id)
+                                        .map((option, idx) => option.isCorrect ? ['А', 'Б', 'В', 'Г', 'Д'][idx] : null)
+                                        .filter(Boolean)
+                                        .join(', ') || 'Не указан'}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ))}
+
+                        {/* Вопросы без текста для чтения */}
+                        {noTextQuestions.map((question) => {
+                          const questionNumber = questions.indexOf(question) + 1;
+                          return (
+                            <div key={question.id} className="bg-white rounded-lg p-8">
+                              {question.imageUrl && (
+                                <div className="mb-6 flex justify-center">
+                                  <img
+                                    src={question.imageUrl}
+                                    alt={`Question ${questionNumber}`}
+                                    className="max-w-full h-auto rounded-lg"
+                                  />
+                                </div>
+                              )}
+
+                              {question.questionText && (
+                                <div className="mb-6 text-gray-800 text-lg leading-relaxed text-center">
+                                  {renderLatexText(question.questionText)}
+                                </div>
+                              )}
+
+                              <div className="flex items-start gap-6">
+                                <div className="flex-shrink-0 text-2xl font-bold text-gray-900 pt-2">
+                                  {questionNumber}.
+                                </div>
+
+                                {question.options.length > 0 && (
+                                  <div className="flex-1 grid grid-cols-2 gap-6">
+                                    {question.options
+                                      .sort((a, b) => a.id - b.id)
+                                      .slice(0, 2)
+                                      .map((option, optIndex) => (
+                                        <div
+                                          key={option.id}
+                                          className="border-2 border-gray-900 rounded p-4 min-h-[100px] flex items-center justify-center text-center"
+                                        >
+                                          {option.textValue && (
+                                            <div className="text-gray-900 text-lg">
+                                              {renderLatexText(option.textValue)}
+                                            </div>
+                                          )}
+                                          {option.imageUrl && (
+                                            <img
+                                              src={option.imageUrl}
+                                              alt={`Option ${String.fromCharCode(65 + optIndex)}`}
+                                              className="max-w-full h-auto"
+                                            />
+                                          )}
+                                        </div>
+                                      ))}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="mt-6 border-t-2 border-gray-900"></div>
+
+                              <div className="mt-3 flex items-center justify-between">
+                                <div className="text-sm text-gray-600 font-medium">
+                                  Баллы: {question.points}
+                                </div>
+                                <div className="text-sm text-green-700 font-semibold">
+                                  Правильный ответ: {question.options
+                                    .sort((a, b) => a.id - b.id)
+                                    .map((option, idx) => option.isCorrect ? ['А', 'Б', 'В', 'Г', 'Д'][idx] : null)
+                                    .filter(Boolean)
+                                    .join(', ') || 'Не указан'}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </>
+                    );
+                  })()}
+                </div>
               ) : (
+                // Обычная логика для остальных предметов
                 <div className="space-y-8">
                   {questions.map((question, index) => {
                     // Для Математика 2 нумерация начинается с 31
@@ -524,8 +759,8 @@ export default function Home() {
                       {/* Текст для чтения (если есть) */}
                       {question.readingText && (
                         <div className="mb-6 p-5 bg-gray-50 rounded-lg border border-gray-300">
-                          <div className="text-gray-800 text-base leading-relaxed">
-                            {renderLatexText(question.readingText.text)}
+                          <div className="text-gray-800 text-sm leading-relaxed whitespace-pre-wrap font-mono columns-2 gap-6">
+                            {renderReadingText(question.readingText.text)}
                           </div>
                         </div>
                       )}
