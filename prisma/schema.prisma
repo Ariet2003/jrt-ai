@@ -71,3 +71,15 @@ model Option {
   @@map("options")
   @@index([questionId])
 }
+
+// Таблица настроек для AI моделей
+model Setting {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique                       // Ключ настройки (например: openai_api_key, claude_model)
+  value     String   @db.Text                      // Значение настройки
+  
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}

@@ -25,13 +25,45 @@ interface Question {
   readingText: ReadingText | null;
 }
 
+interface Settings {
+  openai_api_key: string;
+  openai_model: string;
+  openai_name: string;
+  anthropic_api_key: string;
+  anthropic_model: string;
+  anthropic_name: string;
+  google_api_key: string;
+  google_model: string;
+  google_name: string;
+  deepseek_api_key: string;
+  deepseek_model: string;
+  deepseek_name: string;
+}
+
 export default function Home() {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState<string>("");
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(false);
+  const [settingsLoading, setSettingsLoading] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  
+  const [settings, setSettings] = useState<Settings>({
+    openai_api_key: '',
+    openai_model: 'gpt-4',
+    openai_name: 'ChatGPT',
+    anthropic_api_key: '',
+    anthropic_model: 'claude-3-opus-20240229',
+    anthropic_name: 'Claude',
+    google_api_key: '',
+    google_model: 'gemini-pro',
+    google_name: 'Gemini',
+    deepseek_api_key: '',
+    deepseek_model: 'deepseek-chat',
+    deepseek_name: 'DeepSeek',
+  });
 
   const subjects = [
     "Математика 1",
@@ -71,6 +103,48 @@ export default function Home() {
     setIsModalOpen(true);
     await loadQuestions(subject);
   };
+
+  // Загрузка настроек из API
+  const loadSettings = async () => {
+    try {
+      const response = await fetch('/api/settings');
+      if (response.ok) {
+        const data = await response.json();
+        setSettings(prevSettings => ({ ...prevSettings, ...data }));
+      }
+    } catch (error) {
+      console.error('Error loading settings:', error);
+    }
+  };
+
+  // Сохранение настроек
+  const saveSettings = async () => {
+    setSettingsLoading(true);
+    try {
+      const response = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(settings),
+      });
+      
+      if (response.ok) {
+        alert('Тууралоолор ийгиликтүү сакталды!');
+        setIsSettingsOpen(false);
+      } else {
+        alert('Тууралоолорду сактоодо ката кетти');
+      }
+    } catch (error) {
+      console.error('Error saving settings:', error);
+      alert('Тууралоолорду сактоодо ката кетти');
+    } finally {
+      setSettingsLoading(false);
+    }
+  };
+
+  // Загрузка настроек при монтировании компонента
+  useEffect(() => {
+    loadSettings();
+  }, []);
 
   // Рендеринг текста с обработкой *жирного текста* и ____ как линии
   const renderReadingText = (text: string) => {
@@ -403,7 +477,7 @@ export default function Home() {
 
   // Блокировать скролл когда модальное окно открыто
   useEffect(() => {
-    if (isModalOpen) {
+    if (isModalOpen || isSettingsOpen) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = 'unset';
@@ -411,7 +485,7 @@ export default function Home() {
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [isModalOpen]);
+  }, [isModalOpen, isSettingsOpen]);
   const aiModels = [
     { name: "ChatGPT", position: "left-[29%] bottom-12", rotate: "rotate-[350deg]", url: "https://chat.openai.com" },
     { name: "Gemini", position: "left-[44%] bottom-21", rotate: "rotate-[356deg]", url: "https://gemini.google.com" },
@@ -421,8 +495,37 @@ export default function Home() {
 
   return (
     <div className="relative flex flex-col min-h-screen">
-      {/* Кнопка "Суроолор" в правом верхнем углу */}
-      <div ref={dropdownRef} className="fixed top-4 right-4 z-20">
+      {/* Кнопки "Суроолор" и "Настройки" в правом верхнем углу */}
+      <div ref={dropdownRef} className="fixed top-4 right-4 z-20 flex items-center gap-2">
+        {/* Кнопка настроек */}
+        <button
+          onClick={() => setIsSettingsOpen(true)}
+          className="p-2 bg-gradient-to-r from-amber-600 to-orange-700 hover:from-amber-700 hover:to-orange-800 text-white rounded-lg shadow-lg hover:shadow-xl transition-all duration-200"
+          title="Настройки"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-5 w-5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+            />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+            />
+          </svg>
+        </button>
+
+        {/* Кнопка "Суроолор" */}
         <button
           onClick={() => setIsDropdownOpen(!isDropdownOpen)}
           className="group relative flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-amber-600 to-orange-700 hover:from-amber-700 hover:to-orange-800 text-white font-semibold rounded-lg shadow-lg hover:shadow-xl transition-all duration-200 text-sm"
@@ -964,6 +1067,269 @@ export default function Home() {
                   })}
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Модальное окно настроек */}
+      {isSettingsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="relative w-full max-w-3xl max-h-[90vh] bg-white/90 backdrop-blur-md rounded-2xl shadow-2xl overflow-hidden border border-white/40">
+            {/* Заголовок */}
+            <div className="sticky top-0 bg-white/80 backdrop-blur-md px-6 py-4 z-10 border-b-2 border-gray-300">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="h-6 w-6 text-gray-800"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+                    />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                    />
+                  </svg>
+                  <h2 className="text-xl font-bold text-gray-900">Жасалма интеллект тууралоолору</h2>
+                </div>
+                <button
+                  onClick={() => setIsSettingsOpen(false)}
+                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="h-6 w-6 text-gray-700"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {/* Форма настроек */}
+            <div className="overflow-y-auto max-h-[calc(90vh-160px)] p-6 bg-gray-50/50 backdrop-blur-sm">
+              <div className="space-y-4">
+                {/* OpenAI / ChatGPT */}
+                <div className="bg-white/80 backdrop-blur-md rounded-xl p-5 shadow-lg border border-white/40">
+                  <h3 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                    OpenAI (ChatGPT)
+                  </h3>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                        Аталышы
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.openai_name}
+                        onChange={(e) => setSettings({ ...settings, openai_name: e.target.value })}
+                        className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-all placeholder:text-gray-400"
+                        placeholder="ChatGPT"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                        API ачкычы
+                      </label>
+                      <input
+                        type="password"
+                        value={settings.openai_api_key}
+                        onChange={(e) => setSettings({ ...settings, openai_api_key: e.target.value })}
+                        className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-all placeholder:text-gray-400"
+                        placeholder="sk-..."
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                        Модели
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.openai_model}
+                        onChange={(e) => setSettings({ ...settings, openai_model: e.target.value })}
+                        className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-all placeholder:text-gray-400"
+                        placeholder="gpt-4"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Anthropic / Claude */}
+                <div className="bg-white/80 backdrop-blur-md rounded-xl p-5 shadow-lg border border-white/40">
+                  <h3 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-purple-500"></span>
+                    Anthropic (Claude)
+                  </h3>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                        Аталышы
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.anthropic_name}
+                        onChange={(e) => setSettings({ ...settings, anthropic_name: e.target.value })}
+                        className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all placeholder:text-gray-400"
+                        placeholder="Claude"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                        API ачкычы
+                      </label>
+                      <input
+                        type="password"
+                        value={settings.anthropic_api_key}
+                        onChange={(e) => setSettings({ ...settings, anthropic_api_key: e.target.value })}
+                        className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all placeholder:text-gray-400"
+                        placeholder="sk-ant-..."
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                        Модели
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.anthropic_model}
+                        onChange={(e) => setSettings({ ...settings, anthropic_model: e.target.value })}
+                        className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all placeholder:text-gray-400"
+                        placeholder="claude-3-opus-20240229"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Google / Gemini */}
+                <div className="bg-white/80 backdrop-blur-md rounded-xl p-5 shadow-lg border border-white/40">
+                  <h3 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+                    Google (Gemini)
+                  </h3>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                        Аталышы
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.google_name}
+                        onChange={(e) => setSettings({ ...settings, google_name: e.target.value })}
+                        className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all placeholder:text-gray-400"
+                        placeholder="Gemini"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                        API ачкычы
+                      </label>
+                      <input
+                        type="password"
+                        value={settings.google_api_key}
+                        onChange={(e) => setSettings({ ...settings, google_api_key: e.target.value })}
+                        className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all placeholder:text-gray-400"
+                        placeholder="AIza..."
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                        Модели
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.google_model}
+                        onChange={(e) => setSettings({ ...settings, google_model: e.target.value })}
+                        className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all placeholder:text-gray-400"
+                        placeholder="gemini-pro"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* DeepSeek */}
+                <div className="bg-white/80 backdrop-blur-md rounded-xl p-5 shadow-lg border border-white/40">
+                  <h3 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-orange-500"></span>
+                    DeepSeek
+                  </h3>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                        Аталышы
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.deepseek_name}
+                        onChange={(e) => setSettings({ ...settings, deepseek_name: e.target.value })}
+                        className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all placeholder:text-gray-400"
+                        placeholder="DeepSeek"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                        API ачкычы
+                      </label>
+                      <input
+                        type="password"
+                        value={settings.deepseek_api_key}
+                        onChange={(e) => setSettings({ ...settings, deepseek_api_key: e.target.value })}
+                        className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all placeholder:text-gray-400"
+                        placeholder="sk-..."
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                        Модели
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.deepseek_model}
+                        onChange={(e) => setSettings({ ...settings, deepseek_model: e.target.value })}
+                        className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all placeholder:text-gray-400"
+                        placeholder="deepseek-chat"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Кнопки действий */}
+            <div className="sticky bottom-0 bg-white/80 backdrop-blur-md px-6 py-4 border-t-2 border-gray-300 flex items-center justify-end gap-3">
+              <button
+                onClick={() => setIsSettingsOpen(false)}
+                className="px-6 py-2 bg-white/90 backdrop-blur-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-all font-semibold text-sm shadow-md"
+              >
+                Жокко чыгаруу
+              </button>
+              <button
+                onClick={saveSettings}
+                disabled={settingsLoading}
+                className="px-6 py-2 bg-gradient-to-r from-amber-600 to-orange-700 hover:from-amber-700 hover:to-orange-800 text-white rounded-lg shadow-lg hover:shadow-xl transition-all duration-200 font-semibold text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+              >
+                {settingsLoading ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                    <span>Сакталууда...</span>
+                  </>
+                ) : (
+                  'Сактоо'
+                )}
+              </button>
             </div>
           </div>
         </div>
