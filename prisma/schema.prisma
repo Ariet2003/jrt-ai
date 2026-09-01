@@ -83,3 +83,118 @@ model Setting {
 
   @@map("settings")
 }
+
+// ============================================================
+// Тестирование ИИ (прохождение ОРТ нейросетями)
+// ============================================================
+
+// Провайдеры ИИ, участвующие в тестировании
+enum AiProvider {
+  OPENAI      // ChatGPT
+  ANTHROPIC   // Claude
+  GOOGLE      // Gemini
+  DEEPSEEK    // DeepSeek
+}
+
+// Общий статус для прогона/сессии/участника
+enum RunStatus {
+  PENDING     // Создан, но еще не запущен
+  RUNNING     // Выполняется
+  COMPLETED   // Завершен успешно (все вопросы отвечены)
+  TIMEOUT     // Прерван по истечении таймера
+  FAILED      // Прерван из-за ошибки
+}
+
+// Полный прогон экзамена: все 5 предметов подряд
+model TestRun {
+  id         Int           @id @default(autoincrement())
+  status     RunStatus     @default(RUNNING)
+  startedAt  DateTime      @default(now()) @map("started_at")
+  finishedAt DateTime?     @map("finished_at")
+
+  sessions   TestSession[]
+
+  createdAt  DateTime      @default(now()) @map("created_at")
+  updatedAt  DateTime      @updatedAt @map("updated_at")
+
+  @@map("test_runs")
+  @@index([status])
+}
+
+// Сессия одного предмета внутри прогона (все 4 ИИ решают один и тот же предмет)
+model TestSession {
+  id             Int             @id @default(autoincrement())
+  testRunId      Int             @map("test_run_id")
+  testRun        TestRun         @relation(fields: [testRunId], references: [id], onDelete: Cascade)
+
+  questionType   QuestionType    @map("question_type")
+  durationSec    Int             @map("duration_sec")     // Лимит времени в секундах
+  totalQuestions Int             @default(0) @map("total_questions")
+  totalPoints    Int             @default(0) @map("total_points")
+
+  status         RunStatus       @default(RUNNING)
+  startedAt      DateTime        @default(now()) @map("started_at")
+  deadlineAt     DateTime        @map("deadline_at")      // startedAt + durationSec
+  finishedAt     DateTime?       @map("finished_at")
+
+  participants   AiParticipant[]
+
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  @@map("test_sessions")
+  @@unique([testRunId, questionType])
+  @@index([status])
+}
+
+// Участник сессии: конкретный ИИ с конкретной моделью
+model AiParticipant {
+  id            Int         @id @default(autoincrement())
+  sessionId     Int         @map("session_id")
+  session       TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  provider      AiProvider
+  displayName   String      @map("display_name")          // Имя из настроек (например "ChatGPT")
+  model         String                                    // Модель из настроек
+
+  status        RunStatus    @default(RUNNING)
+  answeredCount Int          @default(0) @map("answered_count")
+  correctCount  Int          @default(0) @map("correct_count")
+  score         Int          @default(0)                  // Сумма набранных баллов
+  errorMessage  String?      @map("error_message") @db.Text
+
+  startedAt     DateTime     @default(now()) @map("started_at")
+  finishedAt    DateTime?    @map("finished_at")
+
+  answers       AiAnswer[]
+
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  @@map("ai_participants")
+  @@unique([sessionId, provider])
+}
+
+// Ответ ИИ на конкретный вопрос
+model AiAnswer {
+  id               Int           @id @default(autoincrement())
+  participantId    Int           @map("participant_id")
+  participant      AiParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  questionId       Int           @map("question_id")
+  questionNumber   Int           @map("question_number")   // Порядковый номер вопроса в тесте
+  selectedOptionId Int?          @map("selected_option_id")
+  selectedLabel    String?       @map("selected_label")    // А, Б, В, Г, Д
+  correctLabel     String?       @map("correct_label")
+  isCorrect        Boolean       @default(false) @map("is_correct")
+  pointsEarned     Int           @default(0) @map("points_earned")
+  latencyMs        Int?          @map("latency_ms")
+  rawResponse      String?       @map("raw_response") @db.Text
+  errorMessage     String?       @map("error_message") @db.Text
+
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  @@map("ai_answers")
+  @@unique([participantId, questionId])
+  @@index([participantId])
+}

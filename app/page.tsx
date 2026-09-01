@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { InlineMath, BlockMath } from 'react-katex';
+import TestRunner from "./components/TestRunner";
 
 interface Option {
   id: number;
@@ -495,6 +496,9 @@ export default function Home() {
 
   return (
     <div className="relative flex flex-col min-h-screen">
+      {/* Тестирование нейросетей: кнопка старта / таймер / прогресс 4 ИИ */}
+      <TestRunner />
+
       {/* Кнопки "Суроолор" и "Настройки" в правом верхнем углу */}
       <div ref={dropdownRef} className="fixed top-4 right-4 z-20 flex items-center gap-2">
         {/* Кнопка настроек */}
