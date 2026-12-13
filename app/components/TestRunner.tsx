@@ -544,8 +544,8 @@ export default function TestRunner() {
     const [x, , z] = seat.position;
     setShot((prev) => ({
       value: {
-        position: [x * 1.08, 1.85, z + 1.75],
-        target: [x, 1.15, z - 0.45],
+        position: [x * 1.08, 1.6, z + 1.65],
+        target: [x, 0.85, z - 0.4],
       },
       key: prev.key + 1,
     }));

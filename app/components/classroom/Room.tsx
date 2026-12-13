@@ -11,6 +11,7 @@ import {
   fitText,
 } from './textures';
 import { SEAT_ORDER, brandFor, seatFor } from './brand';
+import { SEATING } from './robotModel';
 import type { BoardInfo } from './types';
 
 /** Размеры класса (метры) */
@@ -436,7 +437,7 @@ function NamePlate({ name }: { name: string }) {
 
   // Табличка-«домик» на краю парты
   return (
-    <group position={[0, 0.8, 0.26]}>
+    <group position={[0, SEATING.deskTop + 0.04, 0.26]}>
       <mesh position={[0, 0.045, 0.02]} rotation-x={-0.35}>
         <planeGeometry args={[0.42, 0.13]} />
         <meshStandardMaterial map={canvas.texture} roughness={0.7} side={THREE.DoubleSide} />
@@ -450,15 +451,16 @@ function NamePlate({ name }: { name: string }) {
 }
 
 function StudentDesk({ name }: { name: string }) {
+  const top = SEATING.deskTop;
   return (
     <group>
       {/* Столешница */}
-      <RoundedBox args={[1.35, 0.06, 0.7]} radius={0.02} smoothness={3} position={[0, 0.76, 0]} castShadow receiveShadow>
+      <RoundedBox args={[1.35, 0.06, 0.7]} radius={0.02} smoothness={3} position={[0, top - 0.03, 0]} castShadow receiveShadow>
         <meshStandardMaterial color={WOOD} roughness={0.45} metalness={0.05} />
       </RoundedBox>
       {/* Передняя панель */}
-      <mesh position={[0, 0.48, 0.32]} castShadow receiveShadow>
-        <boxGeometry args={[1.3, 0.52, 0.03]} />
+      <mesh position={[0, top / 2 + 0.04, 0.32]} castShadow receiveShadow>
+        <boxGeometry args={[1.3, top - 0.14, 0.03]} />
         <meshStandardMaterial color={WOOD_DARK} roughness={0.6} />
       </mesh>
       {/* Ножки */}
@@ -468,19 +470,19 @@ function StudentDesk({ name }: { name: string }) {
         [-0.62, 0.3],
         [0.62, 0.3],
       ].map(([x, z], i) => (
-        <mesh key={i} position={[x, 0.37, z]} castShadow>
-          <boxGeometry args={[0.05, 0.74, 0.05]} />
+        <mesh key={i} position={[x, (top - 0.06) / 2, z]} castShadow>
+          <boxGeometry args={[0.05, top - 0.06, 0.05]} />
           <meshStandardMaterial color={WOOD_DARK} roughness={0.6} />
         </mesh>
       ))}
       {/* Бланк ответов */}
-      <mesh position={[0.05, 0.795, -0.02]} rotation-x={-Math.PI / 2} rotation-z={0.05} receiveShadow>
+      <mesh position={[0.05, top + 0.003, 0]} rotation-x={-Math.PI / 2} rotation-z={0.05} receiveShadow>
         <planeGeometry args={[0.36, 0.48]} />
         <meshStandardMaterial color="#fbfaf6" roughness={0.9} />
       </mesh>
       {/* Строки на бланке */}
       {Array.from({ length: 9 }, (_, i) => (
-        <mesh key={i} position={[0.05, 0.796, -0.2 + i * 0.045]} rotation-x={-Math.PI / 2} rotation-z={0.05}>
+        <mesh key={i} position={[0.05, top + 0.004, -0.18 + i * 0.045]} rotation-x={-Math.PI / 2} rotation-z={0.05}>
           <planeGeometry args={[0.28, 0.004]} />
           <meshBasicMaterial color="#9aa7c4" />
         </mesh>
@@ -491,12 +493,13 @@ function StudentDesk({ name }: { name: string }) {
 }
 
 function Chair() {
+  const seatTop = SEATING.seatTop;
   return (
     <group>
-      <RoundedBox args={[0.5, 0.05, 0.46]} radius={0.02} smoothness={2} position={[0, 0.47, 0]} castShadow receiveShadow>
+      <RoundedBox args={[0.5, 0.05, 0.46]} radius={0.02} smoothness={2} position={[0, seatTop - 0.025, 0]} castShadow receiveShadow>
         <meshStandardMaterial color={WOOD} roughness={0.5} />
       </RoundedBox>
-      <RoundedBox args={[0.5, 0.5, 0.04]} radius={0.02} smoothness={2} position={[0, 0.78, -0.22]} rotation-x={-0.08} castShadow>
+      <RoundedBox args={[0.5, 0.46, 0.04]} radius={0.02} smoothness={2} position={[0, seatTop + 0.3, -0.25]} rotation-x={-0.08} castShadow>
         <meshStandardMaterial color={WOOD} roughness={0.5} />
       </RoundedBox>
       {[
@@ -505,8 +508,14 @@ function Chair() {
         [-0.21, 0.19],
         [0.21, 0.19],
       ].map(([x, z], i) => (
-        <mesh key={i} position={[x, 0.23, z]} castShadow>
-          <cylinderGeometry args={[0.018, 0.018, 0.46, 8]} />
+        <mesh key={i} position={[x, (seatTop - 0.05) / 2, z]} castShadow>
+          <cylinderGeometry args={[0.018, 0.018, seatTop - 0.05, 8]} />
+          <meshStandardMaterial color="#2a2a2a" metalness={0.6} roughness={0.35} />
+        </mesh>
+      ))}
+      {[-0.21, 0.21].map((x) => (
+        <mesh key={x} position={[x, seatTop + 0.15, -0.23]} rotation-x={-0.08} castShadow>
+          <cylinderGeometry args={[0.014, 0.014, 0.3, 8]} />
           <meshStandardMaterial color="#2a2a2a" metalness={0.6} roughness={0.35} />
         </mesh>
       ))}
@@ -594,7 +603,7 @@ export default function Room({
         return (
           <group key={provider} position={seat.position} rotation-y={seat.rotationY}>
             <StudentDesk name={names[provider] ?? brandFor(provider).name} />
-            <group position={[0, 0, -0.62]}>
+            <group position={[0, 0, SEATING.chairZ]}>
               <Chair />
             </group>
           </group>

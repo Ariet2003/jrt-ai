@@ -5,7 +5,7 @@ import { Canvas } from '@react-three/fiber';
 import { AdaptiveDpr, Environment, Lightformer, PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
 import Room from './Room';
-import Robot from './Robot';
+import Agent from './Agent';
 import CameraRig, { type CameraShot } from './CameraRig';
 import type { AgentVisual, BoardInfo } from './types';
 
@@ -72,7 +72,7 @@ export default function ClassroomScene(props: ClassroomSceneProps) {
         <StudioEnvironment />
         <Room board={board} names={names} />
         {agents.map((agent) => (
-          <Robot
+          <Agent
             key={agent.provider}
             agent={agent}
             selected={selected === agent.provider}
