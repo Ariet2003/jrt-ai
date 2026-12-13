@@ -1,6 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { PROVIDER_BRANDS, SEAT_ORDER } from "./classroom/brand";
+import type { AgentVisual, BoardInfo } from "./classroom/types";
+
+// 3D-класс рендерится только в браузере (WebGL), без SSR
+const ClassroomScene = dynamic(() => import("./classroom/ClassroomScene"), {
+  ssr: false,
+  loading: () => <div className="fixed inset-0 bg-[#0b0806]" />,
+});
 
 // ============================================================
 // Типы (зеркало DTO из lib/test-service.ts)
@@ -504,6 +513,51 @@ export default function TestRunner() {
   // Рендер
   // ----------------------------------------------------------
 
+  const board = useMemo<BoardInfo>(() => {
+    if (session && isRunning) {
+      return {
+        title: session.subjectTitle,
+        subtitle: `${session.totalQuestions} суроо · калган убакыт`,
+        timer: formatTime(remaining),
+        urgent: remaining <= 60,
+      };
+    }
+    if (session) {
+      return {
+        title: session.subjectTitle,
+        subtitle: pending ? `Кийинки: ${pending.title ?? ""}` : "Экзамен бүттү",
+        timer: "✓",
+        urgent: false,
+      };
+    }
+    return {
+      title: "Нейросеттер ЖРТ тапшырат",
+      subtitle: "Тестирлөөнү баштоо үчүн жогорудагы баскычты басыңыз",
+      timer: "00:00",
+      urgent: false,
+    };
+  }, [isRunning, pending, remaining, session]);
+
+  const agents = useMemo<AgentVisual[]>(
+    () =>
+      SEAT_ORDER.map((provider) => {
+        const participant = session?.participants.find((p) => p.provider === provider);
+        return {
+          provider,
+          name: participant?.displayName ?? PROVIDER_BRANDS[provider].name,
+          model: participant?.model ?? "",
+          mood: "idle",
+          currentQuestion: null,
+          answered: participant?.answeredCount ?? 0,
+          total: session?.totalQuestions ?? 0,
+          score: participant?.score ?? 0,
+          lastFlash: null,
+          lastFlashAt: 0,
+        };
+      }),
+    [session]
+  );
+
   const buttonLabel = pending
     ? pending.title
       ? `${pending.title} баштоо`
@@ -511,6 +565,17 @@ export default function TestRunner() {
     : "Экзамен бүттү";
 
   return (
+    <>
+    <div className="fixed inset-0 z-0">
+      <ClassroomScene
+        board={board}
+        agents={agents}
+        selected={null}
+        onSelect={() => {}}
+        shot={null}
+        shotKey={0}
+      />
+    </div>
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-30 w-[min(96vw,72rem)] flex flex-col items-center gap-3 pointer-events-none">
       {/* Кнопка старта / таймер */}
       <div className="pointer-events-auto">
@@ -572,6 +637,7 @@ export default function TestRunner() {
         </div>
       )}
     </div>
+    </>
   );
 }
 

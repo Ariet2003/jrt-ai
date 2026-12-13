@@ -20,21 +20,11 @@
 }
 
 body {
-  background: var(--background);
+  background: #0b0806;
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
   min-height: 100vh;
-}
-
-/* Десктоп версия - экраны шире 768px */
-@media (min-width: 768px) {
-  body {
-    background-image: url('/background-for-desktop.png');
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    background-attachment: fixed;
-  }
+  overflow: hidden;
 }
 
 /* KaTeX формулы - минимальные настройки для нормального отображения */
