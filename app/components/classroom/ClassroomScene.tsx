@@ -6,6 +6,7 @@ import { AdaptiveDpr, Environment, Lightformer, PerformanceMonitor } from '@reac
 import * as THREE from 'three';
 import Room from './Room';
 import Agent from './Agent';
+import Teacher from './Teacher';
 import CameraRig, { type CameraShot } from './CameraRig';
 import type { AgentVisual, BoardInfo } from './types';
 
@@ -79,6 +80,7 @@ export default function ClassroomScene(props: ClassroomSceneProps) {
             onSelect={onSelect}
           />
         ))}
+        <Teacher />
       </Suspense>
 
       <CameraRig shot={shot} shotKey={shotKey} />
