@@ -105,19 +105,6 @@ export default function Home() {
     await loadQuestions(subject);
   };
 
-  // Загрузка настроек из API
-  const loadSettings = async () => {
-    try {
-      const response = await fetch('/api/settings');
-      if (response.ok) {
-        const data = await response.json();
-        setSettings(prevSettings => ({ ...prevSettings, ...data }));
-      }
-    } catch (error) {
-      console.error('Error loading settings:', error);
-    }
-  };
-
   // Сохранение настроек
   const saveSettings = async () => {
     setSettingsLoading(true);
@@ -144,7 +131,16 @@ export default function Home() {
 
   // Загрузка настроек при монтировании компонента
   useEffect(() => {
-    loadSettings();
+    let alive = true;
+    fetch('/api/settings')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (alive && data) setSettings((prevSettings) => ({ ...prevSettings, ...data }));
+      })
+      .catch((error) => console.error('Error loading settings:', error));
+    return () => {
+      alive = false;
+    };
   }, []);
 
   // Рендеринг текста с обработкой *жирного текста* и ____ как линии
@@ -341,7 +337,7 @@ export default function Home() {
             parts.push({ type: 'text', content: text.slice(currentIndex, i) });
           }
           
-          let latexStart = i;
+          const latexStart = i;
           let latexEnd = i + 1;
           
           // Случай 1: Явные _ или ^
