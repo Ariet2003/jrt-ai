@@ -21,7 +21,11 @@ export interface AiReply {
   latencyMs: number;
 }
 
-/** Ключи настроек в таблице settings для каждого провайдера */
+/**
+ * Ключи настроек в таблице settings для каждого провайдера.
+ * fallbackModel — флагманская модель провайдера (проверено по официальной
+ * документации, декабрь 2026). В настройках модель можно переопределить.
+ */
 export const PROVIDER_SETTINGS: Record<
   AiProvider,
   { keyPrefix: string; fallbackName: string; fallbackModel: string }
@@ -29,22 +33,22 @@ export const PROVIDER_SETTINGS: Record<
   OPENAI: {
     keyPrefix: 'openai',
     fallbackName: 'ChatGPT',
-    fallbackModel: 'gpt-4o',
+    fallbackModel: 'gpt-6.3-astra',
   },
   ANTHROPIC: {
     keyPrefix: 'anthropic',
     fallbackName: 'Claude',
-    fallbackModel: 'claude-3-5-sonnet-latest',
+    fallbackModel: 'claude-fable-5-2',
   },
   GOOGLE: {
     keyPrefix: 'google',
     fallbackName: 'Gemini',
-    fallbackModel: 'gemini-1.5-flash',
+    fallbackModel: 'gemini-4-argon',
   },
   DEEPSEEK: {
     keyPrefix: 'deepseek',
     fallbackName: 'DeepSeek',
-    fallbackModel: 'deepseek-chat',
+    fallbackModel: 'deepseek-v4-pro',
   },
 };
 
@@ -80,7 +84,8 @@ export class AiProviderError extends Error {
   }
 }
 
-const REQUEST_TIMEOUT_MS = 120_000;
+// Флагманские модели по умолчанию «думают» перед ответом, поэтому даем им больше времени
+const REQUEST_TIMEOUT_MS = 240_000;
 
 async function postJson(
   url: string,
@@ -178,7 +183,8 @@ async function callAnthropic(
     },
     {
       model: credentials.model,
-      max_tokens: 2048,
+      // У новых моделей Claude рассуждение включено всегда и тратит часть лимита
+      max_tokens: 16000,
       system: request.system,
       messages: [{ role: 'user', content }],
     }
@@ -275,9 +281,9 @@ export async function askAi(
       );
       break;
     case 'DEEPSEEK':
-      // DeepSeek API совместим с OpenAI, но без поддержки картинок
+      // DeepSeek API совместим с OpenAI; флагман deepseek-v4-pro картинки не принимает
       text = await callOpenAiCompatible(
-        'https://api.deepseek.com/v1',
+        'https://api.deepseek.com',
         credentials,
         request,
         false

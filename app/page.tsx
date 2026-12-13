@@ -53,16 +53,16 @@ export default function Home() {
   
   const [settings, setSettings] = useState<Settings>({
     openai_api_key: '',
-    openai_model: 'gpt-4',
+    openai_model: 'gpt-6.3-astra',
     openai_name: 'ChatGPT',
     anthropic_api_key: '',
-    anthropic_model: 'claude-3-opus-20240229',
+    anthropic_model: 'claude-fable-5-2',
     anthropic_name: 'Claude',
     google_api_key: '',
-    google_model: 'gemini-pro',
+    google_model: 'gemini-4-argon',
     google_name: 'Gemini',
     deepseek_api_key: '',
-    deepseek_model: 'deepseek-chat',
+    deepseek_model: 'deepseek-v4-pro',
     deepseek_name: 'DeepSeek',
   });
 
@@ -1166,7 +1166,7 @@ export default function Home() {
                         value={settings.openai_model}
                         onChange={(e) => setSettings({ ...settings, openai_model: e.target.value })}
                         className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-all placeholder:text-gray-400"
-                        placeholder="gpt-4"
+                        placeholder="gpt-6.3-astra"
                       />
                     </div>
                   </div>
@@ -1212,7 +1212,7 @@ export default function Home() {
                         value={settings.anthropic_model}
                         onChange={(e) => setSettings({ ...settings, anthropic_model: e.target.value })}
                         className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all placeholder:text-gray-400"
-                        placeholder="claude-3-opus-20240229"
+                        placeholder="claude-fable-5-2"
                       />
                     </div>
                   </div>
@@ -1258,7 +1258,7 @@ export default function Home() {
                         value={settings.google_model}
                         onChange={(e) => setSettings({ ...settings, google_model: e.target.value })}
                         className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all placeholder:text-gray-400"
-                        placeholder="gemini-pro"
+                        placeholder="gemini-4-argon"
                       />
                     </div>
                   </div>
@@ -1304,7 +1304,7 @@ export default function Home() {
                         value={settings.deepseek_model}
                         onChange={(e) => setSettings({ ...settings, deepseek_model: e.target.value })}
                         className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all placeholder:text-gray-400"
-                        placeholder="deepseek-chat"
+                        placeholder="deepseek-v4-pro"
                       />
                     </div>
                   </div>
