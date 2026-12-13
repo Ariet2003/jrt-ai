@@ -63,9 +63,14 @@ export default function AgentInspector({
   participant,
   questions,
   currentNumber,
+  fallbackName,
+  fallbackModel,
   onClose,
 }: {
   provider: string;
+  /** Имя и модель места до старта теста */
+  fallbackName?: string;
+  fallbackModel?: string;
   participant: ParticipantDto | null;
   questions: QuestionRefDto[];
   currentNumber: number | null;
@@ -94,21 +99,21 @@ export default function AgentInspector({
       className="pointer-events-auto fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#14100d]/85 text-white shadow-2xl backdrop-blur-xl
         inset-x-2 bottom-2 h-[64vh]
         md:inset-x-auto md:right-4 md:top-20 md:bottom-4 md:h-auto md:w-[430px]"
-      aria-label={`${participant?.displayName ?? brand.name} — агенттин панели`}
+      aria-label={`${participant?.displayName ?? fallbackName ?? brand.name} — агенттин панели`}
     >
       {/* Шапка */}
       <div className="flex items-start gap-3 border-b border-white/10 px-4 py-3">
         <span className="mt-1.5 h-3 w-3 shrink-0 rounded-full" style={{ background: brand.accent, boxShadow: `0 0 12px ${brand.accent}` }} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h2 className="truncate text-base font-semibold">{participant?.displayName ?? brand.name}</h2>
+            <h2 className="truncate text-base font-semibold">{participant?.displayName ?? fallbackName ?? brand.name}</h2>
             {participant && (
               <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_STYLE[participant.status]}`}>
                 {STATUS_TEXT[participant.status]}
               </span>
             )}
           </div>
-          <div className="truncate font-mono text-[11px] text-white/50">{participant?.model ?? "модель тандала элек"}</div>
+          <div className="truncate font-mono text-[11px] text-white/50">{participant?.model ?? fallbackModel ?? "модель тандала элек"}</div>
         </div>
         <button
           onClick={onClose}

@@ -26,7 +26,7 @@ export const GLASS = "border border-white/10 bg-[#14100d]/75 text-white shadow-2
 // Логотип в левом верхнем углу
 // ------------------------------------------------------------
 
-export function BrandMark() {
+export function BrandMark({ names }: { names: string[] }) {
   return (
     <div className={`pointer-events-auto hidden items-center gap-3 rounded-2xl px-3.5 py-2.5 md:flex ${GLASS}`}>
       <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-sm font-black text-black">
@@ -34,7 +34,7 @@ export function BrandMark() {
       </div>
       <div className="leading-tight">
         <div className="text-sm font-semibold">Нейросеттер ЖРТ тапшырат</div>
-        <div className="text-[11px] text-white/50">ChatGPT · Gemini · Claude · DeepSeek</div>
+        <div className="max-w-[260px] truncate text-[11px] text-white/50">{names.join(" · ")}</div>
       </div>
     </div>
   );

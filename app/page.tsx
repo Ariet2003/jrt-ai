@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { InlineMath, BlockMath } from 'react-katex';
 import TestRunner from "./components/TestRunner";
+import { ANTHROPIC_ONLY_LINEUP, DEFAULT_AI_MODE } from "@/lib/ai/lineup";
 
 interface Option {
   id: number;
@@ -27,6 +28,7 @@ interface Question {
 }
 
 interface Settings {
+  ai_mode: string;
   openai_api_key: string;
   openai_model: string;
   openai_name: string;
@@ -52,6 +54,7 @@ export default function Home() {
   const dropdownRef = useRef<HTMLDivElement>(null);
   
   const [settings, setSettings] = useState<Settings>({
+    ai_mode: DEFAULT_AI_MODE,
     openai_api_key: '',
     openai_model: 'gpt-6.3-astra',
     openai_name: 'ChatGPT',
@@ -116,6 +119,7 @@ export default function Home() {
       });
       
       if (response.ok) {
+        window.dispatchEvent(new Event('jrt-settings-saved'));
         alert('Тууралоолор ийгиликтүү сакталды!');
         setIsSettingsOpen(false);
       } else {
@@ -1115,6 +1119,58 @@ export default function Home() {
             {/* Форма настроек */}
             <div className="overflow-y-auto max-h-[calc(90vh-160px)] p-6 bg-gray-50/50 backdrop-blur-sm">
               <div className="space-y-4">
+                {/* Режим: все через Claude API или каждая компания со своим ключом */}
+                <div className="bg-white/80 backdrop-blur-md rounded-xl p-5 shadow-lg border border-white/40">
+                  <h3 className="text-base font-bold text-gray-900 mb-3">Катышуучулар кайсы API аркылуу иштейт</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {[
+                      { value: 'anthropic_only', title: 'Баары Claude API аркылуу', hint: 'Бир Anthropic ачкычы, 4 башка модель' },
+                      { value: 'per_provider', title: 'Ар бир компания өзүнчө', hint: 'OpenAI, Anthropic, Google, DeepSeek ачкычтары' },
+                    ].map((mode) => (
+                      <button
+                        key={mode.value}
+                        type="button"
+                        onClick={() => setSettings({ ...settings, ai_mode: mode.value })}
+                        className={`text-left rounded-lg border px-3 py-2.5 transition-all ${
+                          settings.ai_mode === mode.value
+                            ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-400/50'
+                            : 'border-gray-300 bg-white/90 hover:border-amber-300'
+                        }`}
+                      >
+                        <div className="text-sm font-semibold text-gray-900">{mode.title}</div>
+                        <div className="text-xs text-gray-500">{mode.hint}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {settings.ai_mode !== 'per_provider' && (
+                  <div className="bg-white/80 backdrop-blur-md rounded-xl p-5 shadow-lg border border-white/40">
+                    <h3 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-orange-500"></span>
+                      Anthropic API ачкычы
+                    </h3>
+                    <input
+                      type="password"
+                      value={settings.anthropic_api_key}
+                      onChange={(e) => setSettings({ ...settings, anthropic_api_key: e.target.value })}
+                      className="w-full px-3 py-2 text-sm text-gray-900 bg-white/90 backdrop-blur-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-all placeholder:text-gray-400"
+                      placeholder="sk-ant-..."
+                    />
+                    <div className="mt-3 text-xs font-semibold text-gray-700">Класстагы катышуучулар</div>
+                    <ul className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {Object.values(ANTHROPIC_ONLY_LINEUP).map((seat) => (
+                        <li key={seat.model} className="flex items-center justify-between rounded-lg bg-gray-100/80 px-3 py-1.5 text-sm">
+                          <span className="font-semibold text-gray-900">{seat.name}</span>
+                          <span className="font-mono text-[11px] text-gray-500">{seat.model}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {settings.ai_mode === 'per_provider' && (
+                <>
                 {/* OpenAI / ChatGPT */}
                 <div className="bg-white/80 backdrop-blur-md rounded-xl p-5 shadow-lg border border-white/40">
                   <h3 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
@@ -1298,6 +1354,8 @@ export default function Home() {
                     </div>
                   </div>
                 </div>
+                </>
+                )}
               </div>
             </div>
 

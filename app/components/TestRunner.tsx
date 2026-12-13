@@ -61,6 +61,27 @@ export default function TestRunner() {
   const [flashes, setFlashes] = useState<Record<number, { kind: AnswerFlash; at: number }>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [shot, setShot] = useState<{ value: CameraShot | null; key: number }>({ value: null, key: 0 });
+  // Имена и модели участников до старта теста (из настроек, без ключей)
+  const [lineup, setLineup] = useState<Record<string, { name: string; model: string }>>({});
+
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      fetch("/api/test/lineup")
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data: { provider: string; name: string; model: string }[] | null) => {
+          if (!alive || !Array.isArray(data)) return;
+          setLineup(Object.fromEntries(data.map((seat) => [seat.provider, { name: seat.name, model: seat.model }])));
+        })
+        .catch(() => {});
+    };
+    load();
+    window.addEventListener("jrt-settings-saved", load);
+    return () => {
+      alive = false;
+      window.removeEventListener("jrt-settings-saved", load);
+    };
+  }, []);
 
   // Флаг отмены прогона: истек таймер либо сервер закрыл сессию
   const controlRef = useRef<{ cancelled: boolean }>({ cancelled: false });
@@ -502,8 +523,8 @@ export default function TestRunner() {
       const flash = participant ? flashes[participant.id] : undefined;
       return {
         provider,
-        name: participant?.displayName ?? PROVIDER_BRANDS[provider].name,
-        model: participant?.model ?? "",
+        name: participant?.displayName ?? lineup[provider]?.name ?? PROVIDER_BRANDS[provider].name,
+        model: participant?.model ?? lineup[provider]?.model ?? "",
         mood,
         currentQuestion: participant ? (currentQuestion[participant.id] ?? null) : null,
         answered: participant?.answeredCount ?? 0,
@@ -513,7 +534,7 @@ export default function TestRunner() {
         lastFlashAt: flash?.at ?? 0,
       };
     });
-  }, [currentQuestion, flashes, isRunning, session]);
+  }, [currentQuestion, flashes, isRunning, lineup, session]);
 
   /** Выбор агента: камера подлетает к его парте */
   const selectAgent = useCallback((provider: string | null) => {
@@ -563,7 +584,7 @@ export default function TestRunner() {
 
       {/* Верх: логотип и пульт экзамена */}
       <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-start justify-between gap-3 p-3 max-md:pt-16 sm:p-4 max-md:sm:pt-16">
-        <BrandMark />
+        <BrandMark names={agents.map((agent) => agent.name)} />
 
         <div className="pointer-events-auto mx-auto flex flex-col items-center gap-2 md:absolute md:left-1/2 md:-translate-x-1/2">
           <div className={`flex flex-col items-center gap-2 rounded-2xl px-4 py-2.5 ${GLASS}`}>
@@ -651,6 +672,8 @@ export default function TestRunner() {
           currentNumber={
             selectedParticipant && isRunning ? (currentQuestion[selectedParticipant.id] ?? null) : null
           }
+          fallbackName={lineup[selected]?.name}
+          fallbackModel={lineup[selected]?.model}
           onClose={overview}
         />
       )}
