@@ -5,6 +5,7 @@ import { Canvas } from '@react-three/fiber';
 import { AdaptiveDpr, Environment, Lightformer, PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
 import Room from './Room';
+import Robot from './Robot';
 import CameraRig, { type CameraShot } from './CameraRig';
 import type { AgentVisual, BoardInfo } from './types';
 
@@ -29,7 +30,7 @@ function StudioEnvironment() {
 }
 
 export default function ClassroomScene(props: ClassroomSceneProps) {
-  const { board, agents, onSelect, shot, shotKey } = props;
+  const { board, agents, selected, onSelect, shot, shotKey } = props;
   const [quality, setQuality] = useState<'high' | 'low'>('high');
 
   const names = Object.fromEntries(agents.map((agent) => [agent.provider, agent.name]));
@@ -70,6 +71,14 @@ export default function ClassroomScene(props: ClassroomSceneProps) {
       <Suspense fallback={null}>
         <StudioEnvironment />
         <Room board={board} names={names} />
+        {agents.map((agent) => (
+          <Robot
+            key={agent.provider}
+            agent={agent}
+            selected={selected === agent.provider}
+            onSelect={onSelect}
+          />
+        ))}
       </Suspense>
 
       <CameraRig shot={shot} shotKey={shotKey} />

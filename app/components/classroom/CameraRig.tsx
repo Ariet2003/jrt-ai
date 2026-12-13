@@ -42,7 +42,8 @@ export default function CameraRig({
   shotKey: number;
 }) {
   const controls = useRef<OrbitControlsImpl>(null);
-  const { camera, size } = useThree();
+  const size = useThree((state) => state.size);
+  const getState = useThree((state) => state.get);
   const flight = useRef<{ position: THREE.Vector3; target: THREE.Vector3 } | null>(null);
   const keys = useRef<Set<string>>(new Set());
 
@@ -52,6 +53,7 @@ export default function CameraRig({
   const initialShot = useMemo(() => overviewShot(aspect), [aspect]);
   const placed = useRef(false);
   useEffect(() => {
+    const camera = getState().camera;
     const perspective = camera as THREE.PerspectiveCamera;
     perspective.fov = aspect < 0.8 ? 58 : 45;
     perspective.updateProjectionMatrix();
@@ -61,7 +63,7 @@ export default function CameraRig({
       controls.current?.update();
       placed.current = true;
     }
-  }, [aspect, camera, initialShot]);
+  }, [aspect, getState, initialShot]);
 
   // Запрос перелета
   useEffect(() => {
@@ -115,13 +117,17 @@ export default function CameraRig({
     };
   }, []);
 
-  const forward = useMemo(() => new THREE.Vector3(), []);
-  const right = useMemo(() => new THREE.Vector3(), []);
-  const move = useMemo(() => new THREE.Vector3(), []);
+  const vectors = useRef({
+    forward: new THREE.Vector3(),
+    right: new THREE.Vector3(),
+    move: new THREE.Vector3(),
+  });
 
-  useFrame((_, rawDelta) => {
+  useFrame((state, rawDelta) => {
     const c = controls.current;
     if (!c) return;
+    const camera = state.camera;
+    const { forward, right, move } = vectors.current;
     const delta = Math.min(rawDelta, 0.05);
 
     // Перелет

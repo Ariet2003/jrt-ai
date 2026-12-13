@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { PROVIDER_BRANDS, SEAT_ORDER } from "./classroom/brand";
-import type { AgentVisual, BoardInfo } from "./classroom/types";
+import { PROVIDER_BRANDS, SEAT_ORDER, seatFor } from "./classroom/brand";
+import type { AgentMood, AgentVisual, AnswerFlash, BoardInfo } from "./classroom/types";
+import type { CameraShot } from "./classroom/CameraRig";
 
 // 3D-класс рендерится только в браузере (WebGL), без SSR
 const ClassroomScene = dynamic(() => import("./classroom/ClassroomScene"), {
@@ -124,6 +125,9 @@ export default function TestRunner() {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(true);
+  const [flashes, setFlashes] = useState<Record<number, { kind: AnswerFlash; at: number }>>({});
+  const [selected, setSelected] = useState<string | null>(null);
+  const [shot, setShot] = useState<{ value: CameraShot | null; key: number }>({ value: null, key: 0 });
 
   // Флаг отмены прогона: истек таймер либо сервер закрыл сессию
   const controlRef = useRef<{ cancelled: boolean }>({ cancelled: false });
@@ -283,6 +287,14 @@ export default function TestRunner() {
 
           applyAnswer(participant.id, data.answer, data.totals);
           answered.add(question.id);
+          const answerDto = data.answer as AnswerDto;
+          setFlashes((prev) => ({
+            ...prev,
+            [participant.id]: {
+              kind: answerDto.errorMessage ? "error" : answerDto.isCorrect ? "correct" : "wrong",
+              at: Date.now(),
+            },
+          }));
 
           if (data.answer.errorMessage) {
             consecutiveErrors += 1;
@@ -538,25 +550,52 @@ export default function TestRunner() {
     };
   }, [isRunning, pending, remaining, session]);
 
-  const agents = useMemo<AgentVisual[]>(
-    () =>
-      SEAT_ORDER.map((provider) => {
-        const participant = session?.participants.find((p) => p.provider === provider);
-        return {
-          provider,
-          name: participant?.displayName ?? PROVIDER_BRANDS[provider].name,
-          model: participant?.model ?? "",
-          mood: "idle",
-          currentQuestion: null,
-          answered: participant?.answeredCount ?? 0,
-          total: session?.totalQuestions ?? 0,
-          score: participant?.score ?? 0,
-          lastFlash: null,
-          lastFlashAt: 0,
-        };
-      }),
-    [session]
-  );
+  const agents = useMemo<AgentVisual[]>(() => {
+    const finished = session && session.status !== "RUNNING";
+    const bestScore = finished
+      ? Math.max(0, ...session.participants.filter((p) => p.status !== "FAILED").map((p) => p.score))
+      : 0;
+
+    return SEAT_ORDER.map((provider) => {
+      const participant = session?.participants.find((p) => p.provider === provider);
+      let mood: AgentMood = "idle";
+      if (participant) {
+        if (participant.status === "RUNNING") mood = isRunning ? "thinking" : "idle";
+        else if (participant.status === "FAILED") mood = "failed";
+        else if (finished && bestScore > 0 && participant.score === bestScore) mood = "winner";
+        else if (participant.status === "TIMEOUT") mood = "timeout";
+        else mood = "done";
+      }
+      const flash = participant ? flashes[participant.id] : undefined;
+      return {
+        provider,
+        name: participant?.displayName ?? PROVIDER_BRANDS[provider].name,
+        model: participant?.model ?? "",
+        mood,
+        currentQuestion: participant ? (currentQuestion[participant.id] ?? null) : null,
+        answered: participant?.answeredCount ?? 0,
+        total: session?.totalQuestions ?? 0,
+        score: participant?.score ?? 0,
+        lastFlash: flash?.kind ?? null,
+        lastFlashAt: flash?.at ?? 0,
+      };
+    });
+  }, [currentQuestion, flashes, isRunning, session]);
+
+  /** Выбор агента: камера подлетает к его парте */
+  const selectAgent = useCallback((provider: string | null) => {
+    setSelected(provider);
+    if (!provider) return;
+    const seat = seatFor(provider);
+    const [x, , z] = seat.position;
+    setShot((prev) => ({
+      value: {
+        position: [x * 1.08, 1.85, z + 1.75],
+        target: [x, 1.15, z - 0.45],
+      },
+      key: prev.key + 1,
+    }));
+  }, []);
 
   const buttonLabel = pending
     ? pending.title
@@ -570,10 +609,10 @@ export default function TestRunner() {
       <ClassroomScene
         board={board}
         agents={agents}
-        selected={null}
-        onSelect={() => {}}
-        shot={null}
-        shotKey={0}
+        selected={selected}
+        onSelect={selectAgent}
+        shot={shot.value}
+        shotKey={shot.key}
       />
     </div>
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-30 w-[min(96vw,72rem)] flex flex-col items-center gap-3 pointer-events-none">
