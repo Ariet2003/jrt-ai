@@ -126,3 +126,57 @@ export function createStoneTexture(): THREE.CanvasTexture {
   texture.wrapT = THREE.RepeatWrapping;
   return texture;
 }
+
+/** Окрашенная штукатурка: теплый светлый тон с едва заметной фактурой */
+export function createPlasterTexture(base = '#e9e1d1'): THREE.CanvasTexture {
+  const { texture } = createCanvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, w, h);
+    let seed = 19;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (let i = 0; i < 2600; i += 1) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(90,70,40,0.04)';
+      const s = 2 + rand() * 7;
+      ctx.fillRect(rand() * w, rand() * h, s, s);
+    }
+  });
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
+/** Меловая пыль поверх грифельной доски */
+export function chalkDust(ctx: CanvasRenderingContext2D, w: number, h: number, seedStart = 5) {
+  let seed = seedStart;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  // Следы тряпки: широкие полупрозрачные дуги
+  ctx.save();
+  ctx.strokeStyle = 'rgba(235,240,230,0.035)';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 26; i += 1) {
+    ctx.lineWidth = 50 + rand() * 90;
+    const x = rand() * w;
+    const y = rand() * h;
+    ctx.beginPath();
+    ctx.arc(x, y, 120 + rand() * 260, rand() * Math.PI, rand() * Math.PI + 1.2);
+    ctx.stroke();
+  }
+  // Мелкая пыль
+  for (let i = 0; i < 3500; i += 1) {
+    ctx.fillStyle = `rgba(240,240,232,${0.02 + rand() * 0.05})`;
+    ctx.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 1 + rand() * 2);
+  }
+  // Пыль скапливается у нижнего края
+  const bottom = ctx.createLinearGradient(0, h * 0.82, 0, h);
+  bottom.addColorStop(0, 'rgba(240,240,232,0)');
+  bottom.addColorStop(1, 'rgba(240,240,232,0.10)');
+  ctx.fillStyle = bottom;
+  ctx.fillRect(0, h * 0.82, w, h * 0.18);
+  ctx.restore();
+}

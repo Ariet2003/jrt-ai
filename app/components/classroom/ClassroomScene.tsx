@@ -44,30 +44,37 @@ export default function ClassroomScene(props: ClassroomSceneProps) {
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 1.05;
+        gl.toneMappingExposure = 1.0;
       }}
       onPointerMissed={() => onSelect(null)}
     >
       <PerformanceMonitor onDecline={() => setQuality('low')} />
       <AdaptiveDpr pixelated={false} />
 
-      <color attach="background" args={['#0b0806']} />
-      <fog attach="fog" args={['#0b0806', 16, 30]} />
+      <color attach="background" args={['#d8d2c6']} />
+      <fog attach="fog" args={['#d8d2c6', 18, 32]} />
 
-      <hemisphereLight args={['#ffe2bf', '#2a1a10', 0.45]} />
-      <ambientLight intensity={0.12} />
+      {/* Мягкий дневной свет: небо из окон и теплый отраженный от пола */}
+      <hemisphereLight args={['#f4f1ea', '#8a7056', 0.85]} />
+      <ambientLight intensity={0.15} />
+      {/* Солнце через окна справа */}
       <directionalLight
-        position={[3, 7, 6]}
-        intensity={1.1}
-        color="#ffe0b8"
+        position={[12, 7.5, 1.5]}
+        intensity={1.6}
+        color="#fff1dc"
         castShadow={quality === 'high'}
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-7}
-        shadow-camera-right={7}
-        shadow-camera-top={6}
-        shadow-camera-bottom={-3}
-        shadow-bias={-0.0004}
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-8}
+        shadow-camera-right={8}
+        shadow-camera-top={7}
+        shadow-camera-bottom={-6}
+        shadow-camera-near={1}
+        shadow-camera-far={30}
+        shadow-bias={-0.0003}
+        shadow-normalBias={0.02}
       />
+      {/* Заполняющий свет со стороны преподавателя, чтобы лица не были в тени */}
+      <directionalLight position={[-3, 4, 9]} intensity={0.45} color="#e8eeff" />
 
       <Suspense fallback={null}>
         <StudioEnvironment />

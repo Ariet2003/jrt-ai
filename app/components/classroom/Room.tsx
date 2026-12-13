@@ -4,12 +4,15 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
+import { SUBJECTS } from '@/lib/test-config';
 import {
+  chalkDust,
   createCanvasTexture,
   createPlankTexture,
-  createStoneTexture,
+  createPlasterTexture,
   fitText,
 } from './textures';
+import { Bookshelf, DayWindow, LinearLamp, Plant } from './RoomDecor';
 import { SEAT_ORDER, brandFor, seatFor } from './brand';
 import { SEATING } from './robotModel';
 import type { BoardInfo } from './types';
@@ -22,8 +25,10 @@ export const ROOM = {
   height: 5.4,
 };
 
-const WOOD = '#6b4128';
-const WOOD_DARK = '#3d2416';
+const WOOD = '#8a5a36';
+const WOOD_DARK = '#4a2e1b';
+const OAK_PANEL = '#a87a52';
+const ALUMINIUM = '#b8bcc2';
 
 // ============================================================
 // Пол, стены, потолок
@@ -31,14 +36,9 @@ const WOOD_DARK = '#3d2416';
 
 function Shell() {
   const floorMap = useMemo(() => createPlankTexture(), []);
-  const stoneMap = useMemo(() => {
-    const texture = createStoneTexture();
-    texture.repeat.set(4, 2.2);
-    return texture;
-  }, []);
-  const sideStone = useMemo(() => {
-    const texture = createStoneTexture();
-    texture.repeat.set(3.4, 2.2);
+  const wallMap = useMemo(() => {
+    const texture = createPlasterTexture('#ece5d6');
+    texture.repeat.set(6, 2);
     return texture;
   }, []);
 
@@ -50,45 +50,49 @@ function Shell() {
       {/* Пол */}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, centerZ]} receiveShadow>
         <planeGeometry args={[ROOM.halfWidth * 2, depth]} />
-        <meshStandardMaterial map={floorMap} roughness={0.62} metalness={0.05} />
+        <meshStandardMaterial map={floorMap} roughness={0.5} metalness={0.04} />
       </mesh>
 
       {/* Потолок */}
       <mesh rotation-x={Math.PI / 2} position={[0, ROOM.height, centerZ]}>
         <planeGeometry args={[ROOM.halfWidth * 2, depth]} />
-        <meshStandardMaterial color="#1a120c" roughness={0.9} />
+        <meshStandardMaterial color="#f1eee7" roughness={0.95} />
       </mesh>
 
-      {/* Задняя стена (камень) */}
+      {/* Задняя стена (с доской) */}
       <mesh position={[0, ROOM.height / 2, ROOM.back]} receiveShadow>
         <planeGeometry args={[ROOM.halfWidth * 2, ROOM.height]} />
-        <meshStandardMaterial map={stoneMap} roughness={0.95} />
+        <meshStandardMaterial map={wallMap} roughness={0.92} />
       </mesh>
 
       {/* Передняя стена — видна, когда преподаватель оборачивается */}
       <mesh position={[0, ROOM.height / 2, ROOM.front]} rotation-y={Math.PI}>
         <planeGeometry args={[ROOM.halfWidth * 2, ROOM.height]} />
-        <meshStandardMaterial map={stoneMap} roughness={0.95} />
+        <meshStandardMaterial map={wallMap} roughness={0.92} />
       </mesh>
 
       {/* Боковые стены */}
-      <mesh position={[-ROOM.halfWidth, ROOM.height / 2, centerZ]} rotation-y={Math.PI / 2}>
+      <mesh position={[-ROOM.halfWidth, ROOM.height / 2, centerZ]} rotation-y={Math.PI / 2} receiveShadow>
         <planeGeometry args={[depth, ROOM.height]} />
-        <meshStandardMaterial map={sideStone} roughness={0.95} />
+        <meshStandardMaterial map={wallMap} roughness={0.92} />
       </mesh>
-      <mesh position={[ROOM.halfWidth, ROOM.height / 2, centerZ]} rotation-y={-Math.PI / 2}>
+      <mesh position={[ROOM.halfWidth, ROOM.height / 2, centerZ]} rotation-y={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[depth, ROOM.height]} />
-        <meshStandardMaterial map={sideStone} roughness={0.95} />
+        <meshStandardMaterial map={wallMap} roughness={0.92} />
       </mesh>
 
       {/* Деревянные панели внизу стен */}
       <Wainscot />
 
-      {/* Потолочные балки */}
-      {[-1.5, 2.5, 6.5].map((z) => (
-        <mesh key={z} position={[0, ROOM.height - 0.12, z]} castShadow>
-          <boxGeometry args={[ROOM.halfWidth * 2, 0.24, 0.3]} />
-          <meshStandardMaterial color={WOOD_DARK} roughness={0.8} />
+      {/* Карниз под потолком */}
+      {[
+        { position: [0, ROOM.height - 0.06, ROOM.back + 0.05] as const, size: [ROOM.halfWidth * 2, 0.12, 0.1] as const },
+        { position: [-ROOM.halfWidth + 0.05, ROOM.height - 0.06, centerZ] as const, size: [0.1, 0.12, depth] as const },
+        { position: [ROOM.halfWidth - 0.05, ROOM.height - 0.06, centerZ] as const, size: [0.1, 0.12, depth] as const },
+      ].map((item, i) => (
+        <mesh key={i} position={[...item.position]}>
+          <boxGeometry args={[...item.size]} />
+          <meshStandardMaterial color="#f7f4ee" roughness={0.8} />
         </mesh>
       ))}
     </group>
@@ -96,27 +100,53 @@ function Shell() {
 }
 
 function Wainscot() {
-  const h = 1.05;
+  const h = 1.0;
   const depth = ROOM.front - ROOM.back;
   const centerZ = (ROOM.front + ROOM.back) / 2;
+  // Филенки: вертикальные планки поверх панели
+  const backSlats = Array.from({ length: 19 }, (_, i) => -ROOM.halfWidth + 0.5 + i);
+  const sideSlats = Array.from({ length: 15 }, (_, i) => ROOM.back + 0.5 + i);
   return (
     <group>
-      <mesh position={[0, h / 2, ROOM.back + 0.03]}>
+      <mesh position={[0, h / 2, ROOM.back + 0.03]} receiveShadow>
         <boxGeometry args={[ROOM.halfWidth * 2, h, 0.06]} />
-        <meshStandardMaterial color={WOOD_DARK} roughness={0.7} />
+        <meshStandardMaterial color={OAK_PANEL} roughness={0.55} />
       </mesh>
-      <mesh position={[-ROOM.halfWidth + 0.03, h / 2, centerZ]}>
-        <boxGeometry args={[0.06, h, depth]} />
-        <meshStandardMaterial color={WOOD_DARK} roughness={0.7} />
-      </mesh>
-      <mesh position={[ROOM.halfWidth - 0.03, h / 2, centerZ]}>
-        <boxGeometry args={[0.06, h, depth]} />
-        <meshStandardMaterial color={WOOD_DARK} roughness={0.7} />
-      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * (ROOM.halfWidth - 0.03), h / 2, centerZ]} receiveShadow>
+          <boxGeometry args={[0.06, h, depth]} />
+          <meshStandardMaterial color={OAK_PANEL} roughness={0.55} />
+        </mesh>
+      ))}
+      {backSlats.map((x) => (
+        <mesh key={`b${x}`} position={[x, h / 2, ROOM.back + 0.065]}>
+          <boxGeometry args={[0.04, h - 0.1, 0.012]} />
+          <meshStandardMaterial color={WOOD} roughness={0.6} />
+        </mesh>
+      ))}
+      {[-1, 1].flatMap((side) =>
+        sideSlats.map((z) => (
+          <mesh key={`${side}${z}`} position={[side * (ROOM.halfWidth - 0.065), h / 2, z]}>
+            <boxGeometry args={[0.012, h - 0.1, 0.04]} />
+            <meshStandardMaterial color={WOOD} roughness={0.6} />
+          </mesh>
+        ))
+      )}
       {/* Поручень */}
       <mesh position={[0, h, ROOM.back + 0.07]}>
-        <boxGeometry args={[ROOM.halfWidth * 2, 0.06, 0.1]} />
-        <meshStandardMaterial color={WOOD} roughness={0.5} />
+        <boxGeometry args={[ROOM.halfWidth * 2, 0.05, 0.1]} />
+        <meshStandardMaterial color={WOOD_DARK} roughness={0.5} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * (ROOM.halfWidth - 0.07), h, centerZ]}>
+          <boxGeometry args={[0.1, 0.05, depth]} />
+          <meshStandardMaterial color={WOOD_DARK} roughness={0.5} />
+        </mesh>
+      ))}
+      {/* Плинтус */}
+      <mesh position={[0, 0.05, ROOM.back + 0.07]}>
+        <boxGeometry args={[ROOM.halfWidth * 2, 0.1, 0.03]} />
+        <meshStandardMaterial color={WOOD_DARK} roughness={0.6} />
       </mesh>
     </group>
   );
@@ -128,49 +158,66 @@ function Wainscot() {
 
 function drawBoard(ctx: CanvasRenderingContext2D, w: number, h: number, board: BoardInfo) {
   // Грифельная поверхность
-  const gradient = ctx.createRadialGradient(w / 2, h / 2, 50, w / 2, h / 2, w * 0.7);
-  gradient.addColorStop(0, '#1f3a2e');
-  gradient.addColorStop(1, '#13231c');
+  const gradient = ctx.createRadialGradient(w / 2, h * 0.45, 80, w / 2, h / 2, w * 0.75);
+  gradient.addColorStop(0, '#2a4a3b');
+  gradient.addColorStop(1, '#183026');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, w, h);
+  chalkDust(ctx, w, h);
 
-  // Меловые разводы
-  ctx.globalAlpha = 0.05;
-  ctx.fillStyle = '#ffffff';
-  for (let i = 0; i < 18; i += 1) {
-    ctx.beginPath();
-    ctx.ellipse((i * 211) % w, (i * 137) % h, 160, 30, (i % 5) * 0.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-
-  const chalk = '#f1efe6';
+  const chalk = '#f3f1e8';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  ctx.fillStyle = 'rgba(241,239,230,0.75)';
-  fitText(ctx, 'ЖАЛПЫ РЕСПУБЛИКАЛЫК ТЕСТИРЛӨӨ · ЖРТ', w * 0.85, 64, '600');
-  ctx.fillText('ЖАЛПЫ РЕСПУБЛИКАЛЫК ТЕСТИРЛӨӨ · ЖРТ', w / 2, h * 0.13);
+  // Дата слева, как пишут на уроке
+  const now = new Date();
+  const date = `${String(now.getDate()).padStart(2, '0')}.${String(now.getMonth() + 1).padStart(2, '0')}.${now.getFullYear()}`;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(243,241,232,0.7)';
+  ctx.font = '500 52px "Segoe Print", "Comic Sans MS", system-ui, sans-serif';
+  ctx.fillText(date, w * 0.04, h * 0.1);
+  ctx.textAlign = 'right';
+  ctx.fillText('ЖРТ', w * 0.96, h * 0.1);
+  ctx.textAlign = 'center';
 
-  // Линия под заголовком
-  ctx.strokeStyle = 'rgba(241,239,230,0.35)';
-  ctx.lineWidth = 4;
+  ctx.fillStyle = 'rgba(243,241,232,0.78)';
+  fitText(ctx, 'ЖАЛПЫ РЕСПУБЛИКАЛЫК ТЕСТИРЛӨӨ', w * 0.6, 60, '600');
+  ctx.fillText('ЖАЛПЫ РЕСПУБЛИКАЛЫК ТЕСТИРЛӨӨ', w / 2, h * 0.1);
+
+  // Волнистая меловая черта под заголовком
+  ctx.strokeStyle = 'rgba(243,241,232,0.4)';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(w * 0.2, h * 0.22);
-  ctx.lineTo(w * 0.8, h * 0.22);
+  for (let x = w * 0.22; x <= w * 0.78; x += 12) {
+    const y = h * 0.19 + Math.sin(x / 37) * 3;
+    if (x === w * 0.22) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
   ctx.stroke();
 
   ctx.fillStyle = chalk;
-  fitText(ctx, board.title, w * 0.88, 120, '700');
-  ctx.fillText(board.title, w / 2, h * 0.38);
+  fitText(ctx, board.title, w * 0.86, 124, '700');
+  ctx.fillText(board.title, w / 2, h * 0.34);
 
+  // Таймер в меловой рамке
+  ctx.font = `700 220px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace`;
+  const timerWidth = Math.max(ctx.measureText(board.timer).width, 420);
+  const boxW = timerWidth + 140;
+  const boxH = 270;
+  const boxX = w / 2 - boxW / 2;
+  const boxY = h * 0.61 - boxH / 2;
+  ctx.strokeStyle = board.urgent ? 'rgba(255,138,128,0.75)' : 'rgba(255,231,163,0.6)';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.roundRect(boxX, boxY, boxW, boxH, 36);
+  ctx.stroke();
   ctx.fillStyle = board.urgent ? '#ff8a80' : '#ffe7a3';
-  ctx.font = `700 230px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace`;
-  ctx.fillText(board.timer, w / 2, h * 0.64);
+  ctx.fillText(board.timer, w / 2, h * 0.62);
 
-  ctx.fillStyle = 'rgba(241,239,230,0.8)';
-  fitText(ctx, board.subtitle, w * 0.85, 62, '500');
-  ctx.fillText(board.subtitle, w / 2, h * 0.88);
+  ctx.fillStyle = 'rgba(243,241,232,0.82)';
+  fitText(ctx, board.subtitle, w * 0.85, 60, '500');
+  ctx.fillText(board.subtitle, w / 2, h * 0.89);
 }
 
 function Chalkboard({ board }: { board: BoardInfo }) {
@@ -187,25 +234,154 @@ function Chalkboard({ board }: { board: BoardInfo }) {
 
   const width = 5.6;
   const height = (width * 900) / 2048;
+  const profile = 0.07;
 
   return (
-    <group position={[0, 2.75, ROOM.back + 0.06]}>
-      {/* Рама */}
-      <RoundedBox args={[width + 0.24, height + 0.24, 0.08]} radius={0.03} smoothness={3} castShadow>
-        <meshStandardMaterial color={WOOD} roughness={0.55} />
-      </RoundedBox>
-      <mesh position={[0, 0, 0.045]}>
+    <group position={[0, 2.6, ROOM.back + 0.06]}>
+      {/* Подложка */}
+      <mesh position={[0, 0, -0.01]}>
+        <boxGeometry args={[width + 0.1, height + 0.1, 0.03]} />
+        <meshStandardMaterial color="#1a1a1a" />
+      </mesh>
+      {/* Поверхность доски */}
+      <mesh position={[0, 0, 0.012]}>
         <planeGeometry args={[width, height]} />
-        <meshStandardMaterial map={canvas.texture} roughness={0.9} emissive="#ffffff" emissiveMap={canvas.texture} emissiveIntensity={0.18} />
+        <meshStandardMaterial map={canvas.texture} roughness={0.95} emissive="#ffffff" emissiveMap={canvas.texture} emissiveIntensity={0.12} />
       </mesh>
+      {/* Алюминиевая рама */}
+      {(
+        [
+          [0, height / 2 + profile / 2, width + profile * 2, profile],
+          [0, -height / 2 - profile / 2, width + profile * 2, profile],
+          [width / 2 + profile / 2, 0, profile, height],
+          [-width / 2 - profile / 2, 0, profile, height],
+        ] as const
+      ).map(([x, y, w, h], i) => (
+        <mesh key={i} position={[x, y, 0.025]} castShadow>
+          <boxGeometry args={[w, h, 0.05]} />
+          <meshStandardMaterial color={ALUMINIUM} metalness={0.85} roughness={0.32} />
+        </mesh>
+      ))}
       {/* Полка для мела */}
-      <mesh position={[0, -height / 2 - 0.14, 0.1]}>
-        <boxGeometry args={[width * 0.9, 0.05, 0.14]} />
-        <meshStandardMaterial color={WOOD} roughness={0.6} />
+      <group position={[0, -height / 2 - profile - 0.02, 0.09]}>
+        <mesh castShadow receiveShadow>
+          <boxGeometry args={[width * 0.94, 0.03, 0.14]} />
+          <meshStandardMaterial color={ALUMINIUM} metalness={0.85} roughness={0.35} />
+        </mesh>
+        <mesh position={[0, 0.025, 0.065]}>
+          <boxGeometry args={[width * 0.94, 0.03, 0.01]} />
+          <meshStandardMaterial color={ALUMINIUM} metalness={0.85} roughness={0.35} />
+        </mesh>
+        {/* Мелки */}
+        {(
+          [
+            [0.8, '#f6f4ec', 0.2],
+            [0.95, '#f6f4ec', -0.1],
+            [1.08, '#f3d36b', 0.05],
+            [1.2, '#f2a6b8', 0.3],
+          ] as const
+        ).map(([x, color, rot], i) => (
+          <mesh key={i} position={[x, 0.028, 0]} rotation={[0, rot, Math.PI / 2]} castShadow>
+            <cylinderGeometry args={[0.011, 0.011, 0.085, 10]} />
+            <meshStandardMaterial color={color} roughness={0.95} />
+          </mesh>
+        ))}
+        {/* Губка */}
+        <group position={[-1.1, 0.05, 0]} rotation-y={0.12}>
+          <RoundedBox args={[0.24, 0.05, 0.09]} radius={0.01} smoothness={2} castShadow>
+            <meshStandardMaterial color={WOOD} roughness={0.6} />
+          </RoundedBox>
+          <mesh position={[0, -0.03, 0]}>
+            <boxGeometry args={[0.23, 0.02, 0.085]} />
+            <meshStandardMaterial color="#3b3b3b" roughness={1} />
+          </mesh>
+        </group>
+      </group>
+    </group>
+  );
+}
+
+/** Пробковая доска с расписанием экзамена */
+function CorkBoard({ position }: { position: [number, number, number] }) {
+  const texture = useMemo(
+    () =>
+      createCanvasTexture(600, 720, (ctx, w, h) => {
+        ctx.fillStyle = '#b88a57';
+        ctx.fillRect(0, 0, w, h);
+        let seed = 41;
+        const rand = () => {
+          seed = (seed * 16807) % 2147483647;
+          return seed / 2147483647;
+        };
+        for (let i = 0; i < 5000; i += 1) {
+          ctx.fillStyle = rand() > 0.5 ? 'rgba(90,55,25,0.25)' : 'rgba(230,190,140,0.25)';
+          ctx.fillRect(rand() * w, rand() * h, 2 + rand() * 3, 2 + rand() * 3);
+        }
+        // Лист с расписанием
+        ctx.save();
+        ctx.translate(w * 0.5, h * 0.44);
+        ctx.rotate(-0.02);
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.fillRect(-232, -238, 472, 492);
+        ctx.fillStyle = '#fbfaf5';
+        ctx.fillRect(-240, -246, 472, 492);
+        ctx.fillStyle = '#1f3a5f';
+        ctx.fillRect(-240, -246, 472, 70);
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 32px system-ui, "Segoe UI", Roboto, Arial, sans-serif';
+        ctx.fillText('ЭКЗАМЕН ТАРТИБИ', -4, -211);
+        ctx.textAlign = 'left';
+        SUBJECTS.forEach((subject, i) => {
+          const y = -132 + i * 82;
+          ctx.fillStyle = '#1f3a5f';
+          ctx.font = '700 30px system-ui, "Segoe UI", Roboto, Arial, sans-serif';
+          ctx.fillText(`${i + 1}`, -214, y);
+          ctx.fillStyle = '#222';
+          fitText(ctx, subject.title, 300, 26, '600');
+          ctx.fillText(subject.title, -176, y - 12);
+          ctx.fillStyle = '#6b6b6b';
+          ctx.font = '500 22px system-ui, "Segoe UI", Roboto, Arial, sans-serif';
+          ctx.fillText(`${subject.durationMin} мүнөт`, -176, y + 20);
+          ctx.fillStyle = '#e5e1d6';
+          ctx.fillRect(-214, y + 42, 420, 2);
+        });
+        ctx.restore();
+        // Кнопки
+        [
+          [w * 0.14, h * 0.1, '#d9473a'],
+          [w * 0.86, h * 0.1, '#2f6fd6'],
+        ].forEach(([x, y, color]) => {
+          ctx.fillStyle = color as string;
+          ctx.beginPath();
+          ctx.arc(x as number, y as number, 12, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        // Стикер
+        ctx.save();
+        ctx.translate(w * 0.72, h * 0.88);
+        ctx.rotate(0.06);
+        ctx.fillStyle = '#f6e27a';
+        ctx.fillRect(-90, -55, 180, 110);
+        ctx.fillStyle = '#4a4022';
+        ctx.textAlign = 'center';
+        ctx.font = '600 24px "Segoe Print", "Comic Sans MS", system-ui, sans-serif';
+        ctx.fillText('Ийгилик!', 0, 0);
+        ctx.restore();
+      }).texture,
+    []
+  );
+
+  return (
+    <group position={position}>
+      <mesh position={[0, 0, -0.01]} castShadow>
+        <boxGeometry args={[1.42, 1.72, 0.04]} />
+        <meshStandardMaterial color={WOOD} roughness={0.55} />
       </mesh>
-      <mesh position={[0.9, -height / 2 - 0.1, 0.1]} rotation-z={Math.PI / 2}>
-        <cylinderGeometry args={[0.012, 0.012, 0.1, 8]} />
-        <meshStandardMaterial color="#f4f1e8" />
+      <mesh position={[0, 0, 0.012]}>
+        <planeGeometry args={[1.3, 1.6]} />
+        <meshStandardMaterial map={texture} roughness={0.95} />
       </mesh>
     </group>
   );
@@ -215,7 +391,7 @@ function Chalkboard({ board }: { board: BoardInfo }) {
 // Часы с реальным временем
 // ============================================================
 
-function WallClock() {
+function WallClock({ position }: { position: [number, number, number] }) {
   const hour = useRef<THREE.Group>(null);
   const minute = useRef<THREE.Group>(null);
   const second = useRef<THREE.Group>(null);
@@ -231,14 +407,14 @@ function WallClock() {
   });
 
   return (
-    <group position={[0, 4.6, ROOM.back + 0.05]}>
+    <group position={position}>
       <mesh rotation-x={Math.PI / 2}>
         <cylinderGeometry args={[0.36, 0.36, 0.06, 48]} />
-        <meshStandardMaterial color="#2b1a10" roughness={0.5} />
+        <meshStandardMaterial color="#2c2f34" metalness={0.6} roughness={0.35} />
       </mesh>
       <mesh position={[0, 0, 0.035]}>
         <circleGeometry args={[0.31, 48]} />
-        <meshStandardMaterial color="#efe6d2" roughness={0.6} />
+        <meshStandardMaterial color="#fbfaf6" roughness={0.6} />
       </mesh>
       {Array.from({ length: 12 }, (_, i) => {
         const a = (i / 12) * Math.PI * 2;
@@ -274,54 +450,6 @@ function WallClock() {
 // ============================================================
 // Окна, плакаты, лампы
 // ============================================================
-
-function NightWindow({ position }: { position: [number, number, number] }) {
-  const texture = useMemo(
-    () =>
-      createCanvasTexture(256, 384, (ctx, w, h) => {
-        const sky = ctx.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, '#0a1630');
-        sky.addColorStop(1, '#16233f');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, w, h);
-        let seed = 3;
-        const rand = () => {
-          seed = (seed * 16807) % 2147483647;
-          return seed / 2147483647;
-        };
-        // Огни ночного города
-        for (let i = 0; i < 90; i += 1) {
-          ctx.fillStyle = rand() > 0.3 ? 'rgba(255,214,140,0.9)' : 'rgba(170,200,255,0.8)';
-          const s = 1 + rand() * 3;
-          ctx.fillRect(rand() * w, h * 0.55 + rand() * h * 0.45, s, s);
-        }
-      }).texture,
-    []
-  );
-
-  return (
-    <group position={position} rotation-y={-Math.PI / 2}>
-      <mesh>
-        <planeGeometry args={[1.5, 2.2]} />
-        <meshStandardMaterial map={texture} emissive="#ffffff" emissiveMap={texture} emissiveIntensity={0.6} roughness={0.2} />
-      </mesh>
-      {/* Рама и переплет */}
-      {[
-        [0, 1.13, 1.7, 0.08],
-        [0, -1.13, 1.7, 0.08],
-        [0.8, 0, 0.08, 2.34],
-        [-0.8, 0, 0.08, 2.34],
-        [0, 0, 1.5, 0.05],
-        [0, 0, 0.05, 2.2],
-      ].map(([x, y, w, h], i) => (
-        <mesh key={i} position={[x, y, 0.03]}>
-          <boxGeometry args={[w, h, 0.06]} />
-          <meshStandardMaterial color={WOOD_DARK} roughness={0.6} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
 
 function Poster({
   position,
@@ -374,34 +502,6 @@ function Poster({
 
 const MATH_LINES = ['a² − b² = (a−b)(a+b)', 'S = πr²', 'x = (−b ± √D) / 2a', 'v = s / t', '% = бөлүк / бүтүн'];
 const LANG_LINES = ['Зат атооч', 'Сын атооч', 'Этиш', 'Тактооч', 'Сан атооч'];
-
-function PendantLamp({ position, intensity = 14 }: { position: [number, number, number]; intensity?: number }) {
-  const cordLength = ROOM.height - position[1];
-  return (
-    <group position={position}>
-      <mesh position={[0, cordLength / 2, 0]}>
-        <cylinderGeometry args={[0.008, 0.008, cordLength, 6]} />
-        <meshStandardMaterial color="#111" />
-      </mesh>
-      {/* Плетеный абажур */}
-      <mesh position={[0, -0.05, 0]}>
-        <sphereGeometry args={[0.42, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial
-          color="#b87532"
-          emissive="#ff9a3c"
-          emissiveIntensity={0.55}
-          roughness={0.9}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
-      <mesh position={[0, -0.1, 0]}>
-        <sphereGeometry args={[0.07, 16, 16]} />
-        <meshBasicMaterial color="#fff3d6" toneMapped={false} />
-      </mesh>
-      <pointLight position={[0, -0.25, 0]} intensity={intensity} distance={11} decay={1.6} color="#ffbb73" />
-    </group>
-  );
-}
 
 // ============================================================
 // Парты, стулья, таблички
@@ -574,29 +674,37 @@ export default function Room({
     <group>
       <Shell />
       <Chalkboard board={board} />
-      <WallClock />
+      <CorkBoard position={[-4.15, 2.55, ROOM.back + 0.04]} />
+      <WallClock position={[4.15, 3.45, ROOM.back + 0.05]} />
 
-      <NightWindow position={[ROOM.halfWidth - 0.04, 2.6, -1.8]} />
-      <NightWindow position={[ROOM.halfWidth - 0.04, 2.6, 2.2]} />
+      <DayWindow position={[ROOM.halfWidth - 0.1, 2.55, -2.6]} variant={0} />
+      <DayWindow position={[ROOM.halfWidth - 0.1, 2.55, 0.6]} variant={1} />
+      <DayWindow position={[ROOM.halfWidth - 0.1, 2.55, 3.8]} variant={2} />
 
       <Poster
-        position={[-ROOM.halfWidth + 0.04, 2.6, -1.5]}
+        position={[-ROOM.halfWidth + 0.04, 2.6, -2.2]}
         rotationY={Math.PI / 2}
         title="МАТЕМАТИКА"
         lines={MATH_LINES}
         tint="#1f4e79"
       />
       <Poster
-        position={[-ROOM.halfWidth + 0.04, 2.6, 1.0]}
+        position={[-ROOM.halfWidth + 0.04, 2.6, 0.2]}
         rotationY={Math.PI / 2}
         title="КЫРГЫЗ ТИЛИ"
         lines={LANG_LINES}
         tint="#8e2c1f"
       />
+      <Bookshelf position={[-ROOM.halfWidth + 0.3, 0, 3.0]} rotationY={Math.PI / 2} />
 
-      <PendantLamp position={[-3.2, 4.1, -0.6]} />
-      <PendantLamp position={[0, 4.25, 0.4]} intensity={16} />
-      <PendantLamp position={[3.2, 4.1, -0.6]} />
+      <Plant position={[-ROOM.halfWidth + 0.5, 0, ROOM.back + 0.5]} scale={1.15} />
+      <Plant position={[ROOM.halfWidth - 0.5, 0, ROOM.back + 0.5]} scale={1.15} />
+      <Plant position={[ROOM.halfWidth - 0.55, 0, 6.2]} />
+
+      <LinearLamp position={[0, 4.4, -0.4]} length={3.2} intensity={5} />
+      <LinearLamp position={[-3.6, 4.4, -0.4]} length={2.4} intensity={4} />
+      <LinearLamp position={[3.6, 4.4, -0.4]} length={2.4} intensity={4} />
+      <LinearLamp position={[0, 4.4, 3.4]} length={3.2} intensity={3.5} />
 
       {SEAT_ORDER.map((provider) => {
         const seat = seatFor(provider);
