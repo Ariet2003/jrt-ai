@@ -493,12 +493,12 @@ export default function Home() {
       <TestRunner />
 
       {/* Кнопки "Суроолор" и "Настройки" в правом верхнем углу */}
-      <div ref={dropdownRef} className="fixed top-4 right-4 z-20 flex items-center gap-2">
+      <div ref={dropdownRef} className="fixed top-3 right-3 sm:top-4 sm:right-4 z-40 flex items-center gap-2">
         {/* Кнопка настроек */}
         <button
           onClick={() => setIsSettingsOpen(true)}
-          className="p-2 bg-gradient-to-r from-amber-600 to-orange-700 hover:from-amber-700 hover:to-orange-800 text-white rounded-lg shadow-lg hover:shadow-xl transition-all duration-200"
-          title="Настройки"
+          className="p-2.5 rounded-xl border border-white/10 bg-[#14100d]/75 backdrop-blur-xl text-white shadow-2xl hover:bg-[#1d1713]/85 transition"
+          title="Жөндөөлөр"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -525,7 +525,7 @@ export default function Home() {
         {/* Кнопка "Суроолор" */}
         <button
           onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-          className="group relative flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-amber-600 to-orange-700 hover:from-amber-700 hover:to-orange-800 text-white font-semibold rounded-lg shadow-lg hover:shadow-xl transition-all duration-200 text-sm"
+          className="group relative flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border border-white/10 bg-[#14100d]/75 backdrop-blur-xl text-white shadow-2xl hover:bg-[#1d1713]/85 transition"
         >
           {/* Иконка книги */}
           <svg
@@ -557,22 +557,22 @@ export default function Home() {
 
         {/* Выпадающий список */}
         {isDropdownOpen && (
-          <div className="absolute top-full right-0 mt-2 w-72 bg-white/80 backdrop-blur-md rounded-xl shadow-2xl overflow-hidden border border-white/40">
+          <div className="absolute top-full right-0 mt-2 w-72 bg-[#14100d]/90 backdrop-blur-xl rounded-xl shadow-2xl overflow-hidden border border-white/10">
             {subjects.map((subject, index) => (
               <button
                 key={index}
                 onClick={() => {
                   handleSubjectClick(subject);
                 }}
-                className="group w-full text-left px-4 py-3 hover:bg-white/60 text-gray-900 hover:text-amber-700 font-medium transition-all duration-200 backdrop-blur-sm flex items-center gap-3 text-sm border-b border-white/30 last:border-b-0"
+                className="group w-full text-left px-4 py-3 hover:bg-white/10 text-white/85 hover:text-amber-300 font-medium transition-all duration-200 flex items-center gap-3 text-sm border-b border-white/5 last:border-b-0"
               >
                 {/* Точка-индикатор */}
-                <span className="w-2 h-2 rounded-full bg-amber-500 group-hover:bg-amber-700 transition-colors"></span>
+                <span className="w-2 h-2 rounded-full bg-amber-400/70 group-hover:bg-amber-300 transition-colors"></span>
                 <span className="flex-1">{subject}</span>
                 {/* Стрелка */}
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity text-amber-600"
+                  className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity text-amber-300"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"

@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { PROVIDER_BRANDS, SEAT_ORDER, seatFor } from "./classroom/brand";
 import type { AgentMood, AgentVisual, AnswerFlash, BoardInfo } from "./classroom/types";
-import type { CameraShot } from "./classroom/CameraRig";
+import { overviewShot, type CameraShot } from "./classroom/camera";
 import AgentInspector from "./exam/AgentInspector";
+import { BrandMark, CameraControls, GLASS, Scoreboard, SubjectStepper } from "./exam/ExamHud";
 import type {
   AnswerDto,
   ParticipantDto,
@@ -35,21 +36,6 @@ const INITIAL_PENDING: PendingSubject = {
   questionType: null,
   title: null,
   runId: null,
-};
-
-const PROVIDER_ACCENT: Record<string, { dot: string; ring: string }> = {
-  OPENAI: { dot: "bg-amber-500", ring: "ring-amber-400/60" },
-  ANTHROPIC: { dot: "bg-purple-500", ring: "ring-purple-400/60" },
-  GOOGLE: { dot: "bg-blue-500", ring: "ring-blue-400/60" },
-  DEEPSEEK: { dot: "bg-orange-500", ring: "ring-orange-400/60" },
-};
-
-const STATUS_TEXT: Record<RunStatus, string> = {
-  PENDING: "Күтүүдө",
-  RUNNING: "Иштеп жатат",
-  COMPLETED: "Бүттү",
-  TIMEOUT: "Убакыт бүттү",
-  FAILED: "Ката",
 };
 
 function formatTime(totalSeconds: number): string {
@@ -550,226 +536,124 @@ export default function TestRunner() {
       : "Тестирлөөнү баштоо"
     : "Экзамен бүттү";
 
+  const overview = useCallback(() => {
+    setSelected(null);
+    setShot((prev) => ({
+      value: overviewShot(window.innerWidth / Math.max(1, window.innerHeight)),
+      key: prev.key + 1,
+    }));
+  }, []);
+
+  const selectedParticipant = session?.participants.find((p) => p.provider === selected) ?? null;
+  const totalQuestions = session ? session.totalQuestions || questions.length : 0;
+  const timeShare = session && isRunning ? Math.max(0, Math.min(1, remaining / Math.max(1, session.durationSec))) : 0;
+
   return (
     <>
-    <div className="fixed inset-0 z-0">
-      <ClassroomScene
-        board={board}
-        agents={agents}
-        selected={selected}
-        onSelect={selectAgent}
-        shot={shot.value}
-        shotKey={shot.key}
-      />
-    </div>
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-30 w-[min(96vw,72rem)] flex flex-col items-center gap-3 pointer-events-none">
-      {/* Кнопка старта / таймер */}
-      <div className="pointer-events-auto">
-        {isRunning ? (
-          <div className="flex flex-col items-center gap-0.5 px-8 py-3 bg-white/85 backdrop-blur-md rounded-xl shadow-2xl border border-white/50">
-            <div className="text-xs font-semibold uppercase tracking-wide text-gray-600">
-              {session?.subjectTitle}
-            </div>
-            <div
-              className={`text-3xl font-bold tabular-nums ${
-                remaining <= 60 ? "text-red-600" : "text-gray-900"
-              }`}
-            >
-              {formatTime(remaining)}
-            </div>
-            <div className="text-[11px] text-gray-500">
-              Калган убакыт · {session?.totalQuestions} суроо
-            </div>
-          </div>
-        ) : restoring ? (
-          <div className="px-8 py-3 bg-white/85 backdrop-blur-md rounded-xl shadow-2xl border border-white/50 text-sm font-semibold text-gray-700">
-            Жүктөлүп жатат...
-          </div>
-        ) : (
-          <button
-            onClick={() => void startSubject()}
-            disabled={starting || pending === null}
-            className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-amber-600 to-orange-700 hover:from-amber-700 hover:to-orange-800 text-white font-bold rounded-xl shadow-2xl transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {starting ? (
-              <>
-                <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
-                <span>Даярдалып жатат...</span>
-              </>
-            ) : (
-              <span>{buttonLabel}</span>
-            )}
-          </button>
-        )}
+      <div className="fixed inset-0 z-0">
+        <ClassroomScene
+          board={board}
+          agents={agents}
+          selected={selected}
+          onSelect={selectAgent}
+          shot={shot.value}
+          shotKey={shot.key}
+        />
       </div>
 
-      {error && (
-        <div className="pointer-events-auto px-4 py-2 bg-red-50/95 border border-red-300 text-red-700 text-xs font-semibold rounded-lg shadow-lg max-w-xl text-center">
-          {error}
-        </div>
-      )}
+      {/* Верх: логотип и пульт экзамена */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-start justify-between gap-3 p-3 max-md:pt-16 sm:p-4 max-md:sm:pt-16">
+        <BrandMark />
 
-      {/* 4 окна: прогресс каждой нейросети */}
-      {session && (
-        <div className="pointer-events-auto w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {session.participants.map((participant) => (
-            <ParticipantPanel
-              key={participant.id}
-              participant={participant}
-              totalQuestions={session.totalQuestions || questions.length}
-              currentNumber={currentQuestion[participant.id] ?? null}
+        <div className="pointer-events-auto mx-auto flex flex-col items-center gap-2 md:absolute md:left-1/2 md:-translate-x-1/2">
+          <div className={`flex flex-col items-center gap-2 rounded-2xl px-4 py-2.5 ${GLASS}`}>
+            <SubjectStepper
+              currentType={session?.questionType ?? null}
+              currentDone={!!session && session.status !== "RUNNING"}
             />
-          ))}
-        </div>
-      )}
-    </div>
-    {selected && (
-      <AgentInspector
-        key={selected}
-        provider={selected}
-        participant={session?.participants.find((p) => p.provider === selected) ?? null}
-        questions={questions}
-        currentNumber={(() => {
-          const participant = session?.participants.find((p) => p.provider === selected);
-          return participant && isRunning ? (currentQuestion[participant.id] ?? null) : null;
-        })()}
-        onClose={() => selectAgent(null)}
-      />
-    )}
-    </>
-  );
-}
 
-// ============================================================
-// Панель одной нейросети
-// ============================================================
-
-function ParticipantPanel({
-  participant,
-  totalQuestions,
-  currentNumber,
-}: {
-  participant: ParticipantDto;
-  totalQuestions: number;
-  currentNumber: number | null;
-}) {
-  const accent = PROVIDER_ACCENT[participant.provider] ?? {
-    dot: "bg-gray-400",
-    ring: "ring-gray-300",
-  };
-
-  const progress =
-    totalQuestions > 0
-      ? Math.round((participant.answeredCount / totalQuestions) * 100)
-      : 0;
-
-  const answers = [...participant.answers].sort(
-    (a, b) => b.questionNumber - a.questionNumber
-  );
-
-  return (
-    <div
-      className={`bg-white/85 backdrop-blur-md rounded-xl shadow-xl border border-white/50 p-3 flex flex-col ${
-        participant.status === "RUNNING" ? `ring-2 ${accent.ring}` : ""
-      }`}
-    >
-      {/* Заголовок */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className={`w-2 h-2 rounded-full shrink-0 ${accent.dot}`} />
-          <span className="text-sm font-bold text-gray-900 truncate">
-            {participant.displayName}
-          </span>
-        </div>
-        <span
-          className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
-            participant.status === "RUNNING"
-              ? "bg-blue-100 text-blue-700"
-              : participant.status === "COMPLETED"
-                ? "bg-green-100 text-green-700"
-                : participant.status === "TIMEOUT"
-                  ? "bg-amber-100 text-amber-700"
-                  : "bg-red-100 text-red-700"
-          }`}
-        >
-          {STATUS_TEXT[participant.status]}
-        </span>
-      </div>
-
-      <div className="text-[10px] text-gray-500 truncate mt-0.5">
-        {participant.model}
-      </div>
-
-      {/* Прогресс */}
-      <div className="mt-2">
-        <div className="flex items-center justify-between text-[11px] font-semibold text-gray-700">
-          <span>
-            {currentNumber !== null
-              ? `Суроо ${currentNumber} / ${totalQuestions}`
-              : `${participant.answeredCount} / ${totalQuestions} суроо`}
-          </span>
-          <span>
-            {participant.correctCount} туура · {participant.score} балл
-          </span>
-        </div>
-        <div className="mt-1 h-1.5 w-full bg-gray-200 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-gradient-to-r from-amber-500 to-orange-600 transition-all duration-300"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-      </div>
-
-      {/* Ошибка участника */}
-      {participant.errorMessage && participant.status !== "RUNNING" && (
-        <div className="mt-2 text-[10px] text-red-600 leading-snug line-clamp-3">
-          {participant.errorMessage}
-        </div>
-      )}
-
-      {/* Лог ответов */}
-      <div className="mt-2 h-40 overflow-y-auto pr-1 space-y-1">
-        {currentNumber !== null && (
-          <div className="flex items-center gap-2 text-[11px] text-gray-600 bg-gray-100/80 rounded px-2 py-1">
-            <span className="animate-spin rounded-full h-3 w-3 border-b-2 border-gray-500 shrink-0" />
-            <span>Суроо {currentNumber} чечилип жатат...</span>
-          </div>
-        )}
-
-        {answers.length === 0 && currentNumber === null && (
-          <div className="text-[11px] text-gray-400 text-center py-4">Жооптор жок</div>
-        )}
-
-        {answers.map((answer) => (
-          <div
-            key={answer.questionId}
-            className={`flex items-center gap-2 text-[11px] rounded px-2 py-1 ${
-              answer.errorMessage
-                ? "bg-red-50 text-red-700"
-                : answer.isCorrect
-                  ? "bg-green-50 text-green-800"
-                  : "bg-orange-50 text-orange-800"
-            }`}
-          >
-            <span className="font-bold shrink-0 w-8">№{answer.questionNumber}</span>
-            {answer.errorMessage ? (
-              <span className="truncate" title={answer.errorMessage}>
-                Ката
-              </span>
+            {isRunning && session ? (
+              <div className="flex w-full min-w-[220px] flex-col items-center">
+                <div className="max-w-[60vw] truncate text-[11px] font-medium uppercase tracking-wider text-white/55">
+                  {session.subjectTitle}
+                </div>
+                <div
+                  className={`font-mono text-3xl font-semibold tabular-nums ${
+                    remaining <= 60 ? "text-rose-400" : "text-white"
+                  }`}
+                >
+                  {formatTime(remaining)}
+                </div>
+                <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className={`h-full rounded-full transition-all duration-1000 ${
+                      remaining <= 60 ? "bg-rose-400" : "bg-amber-400"
+                    }`}
+                    style={{ width: `${timeShare * 100}%` }}
+                  />
+                </div>
+              </div>
+            ) : restoring ? (
+              <div className="py-1 text-sm text-white/70">Жүктөлүп жатат...</div>
             ) : (
-              <>
-                <span className="font-semibold">({answer.selectedLabel ?? "—"})</span>
-                <span className="shrink-0">{answer.isCorrect ? "✓" : "✗"}</span>
-                {!answer.isCorrect && answer.correctLabel && (
-                  <span className="text-gray-500">
-                    туурасы: {answer.correctLabel}
-                  </span>
+              <button
+                onClick={() => void startSubject()}
+                disabled={starting || pending === null}
+                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-6 py-2.5 text-sm font-semibold text-black shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {starting ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-b-2 border-black" />
+                    <span>Даярдалып жатат...</span>
+                  </>
+                ) : (
+                  <span>{buttonLabel}</span>
                 )}
-              </>
+              </button>
             )}
           </div>
-        ))}
+
+          {error && (
+            <div className="max-w-xl rounded-xl border border-rose-400/30 bg-rose-950/80 px-4 py-2 text-center text-xs font-medium text-rose-100 shadow-lg backdrop-blur">
+              {error}
+            </div>
+          )}
+        </div>
+
+        {/* Место под кнопки настроек справа (они в page.tsx) */}
+        <div className="hidden w-40 shrink-0 md:block" />
       </div>
-    </div>
+
+      {/* Низ: табло участников и управление камерой */}
+      <div
+        className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2 p-3 sm:p-4 ${
+          selected ? "max-md:hidden md:pr-[460px]" : ""
+        }`}
+      >
+        <CameraControls onOverview={overview} />
+        {session && (
+          <Scoreboard
+            participants={session.participants}
+            totalQuestions={totalQuestions}
+            currentQuestion={currentQuestion}
+            selected={selected}
+            onSelect={selectAgent}
+          />
+        )}
+      </div>
+
+      {selected && (
+        <AgentInspector
+          key={selected}
+          provider={selected}
+          participant={selectedParticipant}
+          questions={questions}
+          currentNumber={
+            selectedParticipant && isRunning ? (currentQuestion[selectedParticipant.id] ?? null) : null
+          }
+          onClose={overview}
+        />
+      )}
+    </>
   );
 }
