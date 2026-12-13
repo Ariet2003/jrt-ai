@@ -1,10 +1,20 @@
 import type { AiProvider } from '@prisma/client';
+import {
+  AI_MODE_SETTING,
+  ANTHROPIC_ONLY_LINEUP,
+  readAiMode,
+} from './lineup';
 
 export interface AiCredentials {
+  /** Место участника (цвет и парта в классе, поле provider в БД) */
   provider: AiProvider;
+  /** Через API какой компании идёт запрос */
+  api: AiProvider;
   displayName: string;
   model: string;
   apiKey: string;
+  /** output_config.effort для моделей Anthropic */
+  effort?: 'low' | 'medium' | 'high';
 }
 
 export interface AiRequest {
@@ -59,15 +69,38 @@ export const PROVIDER_ORDER: AiProvider[] = [
   'DEEPSEEK',
 ];
 
-/** Собирает список участников из настроек (только те, у кого есть API ключ) */
+/**
+ * Собирает список участников из настроек.
+ * В режиме anthropic_only все места идут через ключ Anthropic с моделями из
+ * ANTHROPIC_ONLY_LINEUP; в режиме per_provider у каждой компании свой ключ,
+ * имя и модель из настроек.
+ */
 export function buildCredentials(
   settings: Record<string, string>
 ): AiCredentials[] {
+  const mode = readAiMode(settings[AI_MODE_SETTING]);
+
+  if (mode === 'anthropic_only') {
+    const apiKey = (settings['anthropic_api_key'] ?? '').trim();
+    return PROVIDER_ORDER.map((provider) => {
+      const seat = ANTHROPIC_ONLY_LINEUP[provider];
+      return {
+        provider,
+        api: 'ANTHROPIC' as AiProvider,
+        displayName: seat.name,
+        model: seat.model,
+        apiKey,
+        effort: seat.effort,
+      };
+    });
+  }
+
   return PROVIDER_ORDER.map((provider) => {
     const meta = PROVIDER_SETTINGS[provider];
     const apiKey = (settings[`${meta.keyPrefix}_api_key`] ?? '').trim();
     return {
       provider,
+      api: provider,
       displayName:
         (settings[`${meta.keyPrefix}_name`] ?? '').trim() || meta.fallbackName,
       model:
@@ -187,6 +220,9 @@ async function callAnthropic(
       max_tokens: 16000,
       system: request.system,
       messages: [{ role: 'user', content }],
+      ...(credentials.effort
+        ? { output_config: { effort: credentials.effort } }
+        : {}),
     }
   )) as { content?: { type: string; text?: string }[] };
 
@@ -271,7 +307,7 @@ export async function askAi(
   const startedAt = Date.now();
   let text: string;
 
-  switch (credentials.provider) {
+  switch (credentials.api) {
     case 'OPENAI':
       text = await callOpenAiCompatible(
         'https://api.openai.com/v1',
@@ -296,7 +332,7 @@ export async function askAi(
       text = await callGoogle(credentials, request);
       break;
     default:
-      throw new AiProviderError(`Unsupported provider: ${credentials.provider}`);
+      throw new AiProviderError(`Unsupported provider: ${credentials.api}`);
   }
 
   return { text, latencyMs: Date.now() - startedAt };
