@@ -190,6 +190,7 @@ model AiAnswer {
   pointsEarned     Int           @default(0) @map("points_earned")
   latencyMs        Int?          @map("latency_ms")
   rawResponse      String?       @map("raw_response") @db.Text
+  reasoning        String?       @db.Text                  // Краткое рассуждение модели перед ответом
   errorMessage     String?       @map("error_message") @db.Text
 
   createdAt        DateTime      @default(now()) @map("created_at")

@@ -7,7 +7,7 @@ import {
   SYSTEM_PROMPT,
   buildPrompt,
   labelForIndex,
-  parseSelectedIndex,
+  parseReply,
   toAbsoluteUrl,
 } from '@/lib/ai/grading';
 
@@ -120,6 +120,7 @@ export async function POST(request: Request) {
     });
 
     let selectedIndex: number | null = null;
+    let reasoning: string | null = null;
     let rawResponse: string | null = null;
     let latencyMs: number | null = null;
     let errorMessage: string | null = null;
@@ -133,9 +134,11 @@ export async function POST(request: Request) {
           prompt,
           imageUrls,
         });
-        rawResponse = reply.text.slice(0, 4000);
+        rawResponse = reply.text.slice(0, 10000);
         latencyMs = reply.latencyMs;
-        selectedIndex = parseSelectedIndex(reply.text, question.options.length);
+        const parsed = parseReply(reply.text, question.options.length);
+        selectedIndex = parsed.selectedIndex;
+        reasoning = parsed.reasoning;
 
         if (selectedIndex === null) {
           errorMessage = 'Жооп таанылган жок (unparseable answer)';
@@ -162,6 +165,7 @@ export async function POST(request: Request) {
         pointsEarned: isCorrect ? question.points : 0,
         latencyMs,
         rawResponse,
+        reasoning,
         errorMessage,
       },
     });
@@ -194,6 +198,7 @@ type StoredAnswer = {
   isCorrect: boolean;
   pointsEarned: number;
   latencyMs: number | null;
+  reasoning: string | null;
   errorMessage: string | null;
 };
 
@@ -206,6 +211,7 @@ function serialize(answer: StoredAnswer) {
     isCorrect: answer.isCorrect,
     pointsEarned: answer.pointsEarned,
     latencyMs: answer.latencyMs,
+    reasoning: answer.reasoning,
     errorMessage: answer.errorMessage,
   };
 }

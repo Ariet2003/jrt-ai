@@ -199,6 +199,7 @@ export interface AnswerDto {
   isCorrect: boolean;
   pointsEarned: number;
   latencyMs: number | null;
+  reasoning: string | null;
   errorMessage: string | null;
 }
 
@@ -263,6 +264,7 @@ export function serializeSession(session: SessionWithParticipants): SessionDto {
         isCorrect: answer.isCorrect,
         pointsEarned: answer.pointsEarned,
         latencyMs: answer.latencyMs,
+        reasoning: answer.reasoning,
         errorMessage: answer.errorMessage,
       })),
     })),

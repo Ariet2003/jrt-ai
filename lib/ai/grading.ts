@@ -16,9 +16,10 @@ export interface PromptQuestion {
 
 export const SYSTEM_PROMPT = [
   'Сен Кыргызстандын Жалпы республикалык тестирлөөсүн (ЖРТ/ОРТ) тапшырып жаткан студентсиң.',
-  'Ар бир суроо үчүн бир гана туура вариантты танда.',
-  'Жоопту ТЕК ГАНА варианттын номери менен бер: 1, 2, 3, 4 же 5.',
-  'Түшүндүрмө, сүйлөм, белги жазбай, жалаң сан менен жооп бер.',
+  'Ар бир суроонун бир гана туура варианты бар.',
+  'Адегенде кыскача ой жүгүрт: чечимиңдин негизги кадамдарын 2–6 кыска сүйлөм менен жаз.',
+  'Эң акыркы сапка жоопту так ушул форматта жаз: «ЖООП: N», мында N — варианттын номери (1, 2, 3, 4 же 5).',
+  'ЖООП сабынан кийин эч нерсе жазба.',
 ].join(' ');
 
 /** Приводит относительный путь картинки к абсолютному URL */
@@ -73,7 +74,7 @@ export function buildPrompt(
 
   lines.push(
     '',
-    `Жообуңду 1 менен ${question.options.length} ортосундагы бир сан менен жаз.`
+    `Кыскача чечимиңди жаз, анан акыркы сапка «ЖООП: N» деп жаз (N — 1 менен ${question.options.length} ортосундагы сан).`
   );
 
   return lines.join('\n');
@@ -95,53 +96,114 @@ const LATIN_LABEL_INDEX: Record<string, number> = {
   E: 4,
 };
 
+const TOKEN_PATTERN = '([1-9]|[АБВГД]|[A-E])';
+
+/** Ключевое слово итогового ответа: «ЖООП: 3», «**Ответ:** Б», «Answer - C» */
+const EXPLICIT_ANSWER = new RegExp(
+  `(?<![\\p{L}])(?:ЖООП|ЖОП|ОТВЕТ|ANSWER|JOOP)[\\s*_:\\-–—=]+[(\\[«"]?\\s*${TOKEN_PATTERN}(?![\\p{L}\\p{N}])`,
+  'giu'
+);
+
+/** Строка, которая целиком состоит из метки варианта: «3», «(Б)», «[2].» */
+const BARE_TOKEN_LINE = new RegExp(
+  `^[*_\\s]*[(\\[«"]?\\s*${TOKEN_PATTERN}\\s*[)\\]»"]?[.!]?[*_\\s]*$`,
+  'iu'
+);
+
+function tokenToIndex(token: string): number | null {
+  const upper = token.toUpperCase();
+  if (/^[1-9]$/.test(upper)) return Number(upper) - 1;
+  return CYRILLIC_LABEL_INDEX[upper] ?? LATIN_LABEL_INDEX[upper] ?? null;
+}
+
+export interface ParsedReply {
+  /** Индекс выбранного варианта (0-based) или null, если распознать не удалось */
+  selectedIndex: number | null;
+  /** Рассуждение модели без строки с итоговым ответом */
+  reasoning: string | null;
+}
+
+const MAX_REASONING_LENGTH = 6000;
+
+function cleanReasoning(text: string): string | null {
+  const cleaned = text
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, MAX_REASONING_LENGTH);
+  return cleaned || null;
+}
+
 /**
- * Извлекает индекс выбранного варианта (0-based) из ответа модели.
- * Возвращает null, если распознать не удалось.
+ * Разбирает ответ модели: рассуждение + итоговая строка «ЖООП: N».
+ *
+ * Порядок поиска, от самого надежного к менее надежному:
+ * 1. Последнее явное «ЖООП/Ответ/Answer: N» (модель могла упомянуть варианты в рассуждении).
+ * 2. Последняя непустая строка, состоящая только из метки варианта.
+ * 3. Очень короткий ответ без рассуждения (старый формат «3») — первая подходящая цифра/буква.
+ * Цифры внутри длинного рассуждения намеренно не используются: это были бы числа из решения.
  */
-export function parseSelectedIndex(
-  raw: string,
-  optionCount: number
-): number | null {
-  const text = raw.trim();
-  if (!text) return null;
+export function parseReply(raw: string, optionCount: number): ParsedReply {
+  // Некоторые модели присылают скрытое рассуждение в тегах <think>
+  const text = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  if (!text) return { selectedIndex: null, reasoning: null };
 
   const inRange = (index: number | null): number | null =>
     index !== null && index >= 0 && index < optionCount ? index : null;
 
-  // 1. Явное указание: "Жооп: 3", "Ответ - Б", "Answer: C"
-  const explicit = text
-    .toUpperCase()
-    .match(/(?:ЖООП|ОТВЕТ|ANSWER)\s*[:\-–—]?\s*\(?\s*([1-9]|[АБВГД]|[A-E])\b/);
-  if (explicit) {
-    const token = explicit[1];
-    if (/[1-9]/.test(token)) return inRange(Number(token) - 1);
-    return inRange(
-      CYRILLIC_LABEL_INDEX[token] ?? LATIN_LABEL_INDEX[token] ?? null
-    );
-  }
-
-  // 2. Первая цифра в допустимом диапазоне
-  const digits = text.match(/[1-9]/g);
-  if (digits) {
-    for (const digit of digits) {
-      const index = inRange(Number(digit) - 1);
-      if (index !== null) return index;
+  // 1. Явный итоговый ответ — берем последний
+  const explicit = [...text.matchAll(EXPLICIT_ANSWER)];
+  for (let i = explicit.length - 1; i >= 0; i -= 1) {
+    const match = explicit[i];
+    const index = inRange(tokenToIndex(match[1]));
+    if (index !== null) {
+      const lineStart = text.lastIndexOf('\n', match.index ?? 0) + 1;
+      return {
+        selectedIndex: index,
+        reasoning: cleanReasoning(text.slice(0, lineStart)),
+      };
     }
   }
 
-  // 3. Одиночная буква-метка
-  const letter = text
-    .toUpperCase()
-    .match(/(?:^|[\s(\[])([АБВГД]|[A-E])(?=$|[\s).\],:])/);
-  if (letter) {
-    const token = letter[1];
-    return inRange(
-      CYRILLIC_LABEL_INDEX[token] ?? LATIN_LABEL_INDEX[token] ?? null
-    );
+  // 2. Последняя строка — только метка варианта
+  const lines = text.split('\n');
+  let last = lines.length - 1;
+  while (last >= 0 && !lines[last].trim()) last -= 1;
+  if (last >= 0) {
+    const bare = lines[last].match(BARE_TOKEN_LINE);
+    if (bare) {
+      const index = inRange(tokenToIndex(bare[1]));
+      if (index !== null) {
+        return {
+          selectedIndex: index,
+          reasoning: cleanReasoning(lines.slice(0, last).join('\n')),
+        };
+      }
+    }
   }
 
-  return null;
+  // 3. Короткий ответ без рассуждения
+  if (text.length <= 24) {
+    const digit = text.match(/[1-9]/g)?.map((d) => inRange(Number(d) - 1)).find((i) => i !== null);
+    if (digit !== undefined && digit !== null) {
+      return { selectedIndex: digit, reasoning: null };
+    }
+    const letter = text
+      .toUpperCase()
+      .match(/(?:^|[\s(\[])([АБВГД]|[A-E])(?=$|[\s).\],:])/);
+    if (letter) {
+      return { selectedIndex: inRange(tokenToIndex(letter[1])), reasoning: null };
+    }
+  }
+
+  return { selectedIndex: null, reasoning: cleanReasoning(text) };
+}
+
+/** Совместимость: только индекс выбранного варианта */
+export function parseSelectedIndex(
+  raw: string,
+  optionCount: number
+): number | null {
+  return parseReply(raw, optionCount).selectedIndex;
 }
 
 export function labelForIndex(index: number): string {
