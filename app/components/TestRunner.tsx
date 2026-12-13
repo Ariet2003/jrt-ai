@@ -5,75 +5,22 @@ import dynamic from "next/dynamic";
 import { PROVIDER_BRANDS, SEAT_ORDER, seatFor } from "./classroom/brand";
 import type { AgentMood, AgentVisual, AnswerFlash, BoardInfo } from "./classroom/types";
 import type { CameraShot } from "./classroom/CameraRig";
+import AgentInspector from "./exam/AgentInspector";
+import type {
+  AnswerDto,
+  ParticipantDto,
+  QuestionRefDto,
+  RunStatus,
+  SessionDto,
+  SessionPayload,
+  SubjectRefDto,
+} from "./exam/dto";
 
 // 3D-класс рендерится только в браузере (WebGL), без SSR
 const ClassroomScene = dynamic(() => import("./classroom/ClassroomScene"), {
   ssr: false,
   loading: () => <div className="fixed inset-0 bg-[#0b0806]" />,
 });
-
-// ============================================================
-// Типы (зеркало DTO из lib/test-service.ts)
-// ============================================================
-
-type RunStatus = "PENDING" | "RUNNING" | "COMPLETED" | "TIMEOUT" | "FAILED";
-
-interface AnswerDto {
-  questionId: number;
-  questionNumber: number;
-  selectedLabel: string | null;
-  correctLabel: string | null;
-  isCorrect: boolean;
-  pointsEarned: number;
-  latencyMs: number | null;
-  errorMessage: string | null;
-}
-
-interface ParticipantDto {
-  id: number;
-  provider: string;
-  displayName: string;
-  model: string;
-  status: RunStatus;
-  answeredCount: number;
-  correctCount: number;
-  score: number;
-  errorMessage: string | null;
-  answers: AnswerDto[];
-}
-
-interface SessionDto {
-  id: number;
-  testRunId: number;
-  questionType: string;
-  subjectTitle: string;
-  durationSec: number;
-  totalQuestions: number;
-  totalPoints: number;
-  status: RunStatus;
-  startedAt: string;
-  deadlineAt: string;
-  finishedAt: string | null;
-  participants: ParticipantDto[];
-}
-
-interface QuestionRefDto {
-  id: number;
-  number: number;
-  points: number;
-  optionCount: number;
-}
-
-interface SubjectRefDto {
-  questionType: string;
-  title: string;
-}
-
-interface SessionPayload {
-  session: SessionDto;
-  questions: QuestionRefDto[];
-  nextSubject: SubjectRefDto | null;
-}
 
 /** Какой предмет запустит кнопка. null — экзамен полностью пройден. */
 interface PendingSubject {
@@ -676,6 +623,19 @@ export default function TestRunner() {
         </div>
       )}
     </div>
+    {selected && (
+      <AgentInspector
+        key={selected}
+        provider={selected}
+        participant={session?.participants.find((p) => p.provider === selected) ?? null}
+        questions={questions}
+        currentNumber={(() => {
+          const participant = session?.participants.find((p) => p.provider === selected);
+          return participant && isRunning ? (currentQuestion[participant.id] ?? null) : null;
+        })()}
+        onClose={() => selectAgent(null)}
+      />
+    )}
     </>
   );
 }
