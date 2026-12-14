@@ -88,13 +88,13 @@ function drawDayView(ctx: CanvasRenderingContext2D, w: number, h: number, varian
   ctx.fillRect(0, h * 0.9, w, h * 0.1);
 }
 
-export function DayWindow({ position, variant = 0 }: { position: Vec3; variant?: number }) {
+export function DayWindow({ position, variant = 0, scale = 1 }: { position: Vec3; variant?: number; scale?: number }) {
   const texture = useMemo(() => createCanvasTexture(384, 512, (ctx, w, h) => drawDayView(ctx, w, h, variant)).texture, [variant]);
   const width = 1.7;
   const height = 2.3;
 
   return (
-    <group position={position} rotation-y={-Math.PI / 2}>
+    <group position={position} rotation-y={-Math.PI / 2} scale={scale}>
       {/* Вид за окном: светится сам, это источник дневного света */}
       <mesh position={[0, 0, -0.04]}>
         <planeGeometry args={[width, height]} />
@@ -112,8 +112,8 @@ export function DayWindow({ position, variant = 0 }: { position: Vec3; variant?:
           [0, -height / 2 - 0.05, width + 0.2, 0.1],
           [width / 2 + 0.05, 0, 0.1, height + 0.2],
           [-width / 2 - 0.05, 0, 0.1, height + 0.2],
-          [0, height * 0.2, width, 0.06],
-          [0, -height * 0.15, 0.06, height * 0.7],
+          // Одна фрамуга сверху, без решетки: большое открытое стекло
+          [0, height * 0.28, width, 0.05],
         ] as const
       ).map(([x, y, w, h], i) => (
         <mesh key={i} position={[x, y, 0.03]} castShadow>
@@ -152,7 +152,7 @@ function Curtain({ position, height }: { position: Vec3; height: number }) {
   }, [height]);
   return (
     <mesh position={position} geometry={geometry} castShadow>
-      <meshStandardMaterial color="#5d7a8c" roughness={0.95} side={THREE.DoubleSide} />
+      <meshStandardMaterial color="#c98a4b" roughness={0.95} side={THREE.DoubleSide} />
     </mesh>
   );
 }
@@ -277,50 +277,110 @@ export function Plant({ position, scale = 1 }: { position: Vec3; scale?: number 
 // Светильники
 // ============================================================
 
-/** Подвесной линейный светильник над рядом парт */
-export function LinearLamp({ position, length = 2.6, intensity = 6 }: { position: Vec3; length?: number; intensity?: number }) {
+/** Круглый потолочный светильник с теплым светом */
+export function CeilingLight({ position, intensity = 2.2 }: { position: Vec3; intensity?: number }) {
   return (
     <group position={position}>
-      {[-length / 2 + 0.2, length / 2 - 0.2].map((x) => (
-        <mesh key={x} position={[x, 0.45, 0]}>
-          <cylinderGeometry args={[0.004, 0.004, 0.9, 4]} />
-          <meshStandardMaterial color="#222" />
-        </mesh>
-      ))}
-      <RoundedBox args={[length, 0.06, 0.16]} radius={0.02} smoothness={2} castShadow>
-        <meshStandardMaterial color="#2b2b2e" metalness={0.6} roughness={0.35} />
-      </RoundedBox>
-      <mesh position={[0, -0.031, 0]} rotation-x={Math.PI / 2}>
-        <planeGeometry args={[length - 0.06, 0.11]} />
-        <meshBasicMaterial color="#fff6e8" toneMapped={false} side={THREE.DoubleSide} />
+      <mesh position={[0, -0.02, 0]}>
+        <cylinderGeometry args={[0.3, 0.32, 0.04, 40]} />
+        <meshStandardMaterial color="#efe9df" roughness={0.6} />
       </mesh>
-      {/* Один источник на светильник: дешевле для слабых устройств */}
-      <pointLight position={[0, -0.3, 0]} intensity={intensity * 1.6} distance={9} decay={1.5} color="#fff0dc" />
+      <mesh position={[0, -0.045, 0]} rotation-x={Math.PI / 2}>
+        <circleGeometry args={[0.27, 40]} />
+        <meshBasicMaterial color="#ffe9c4" toneMapped={false} side={THREE.DoubleSide} />
+      </mesh>
+      <pointLight position={[0, -0.25, 0]} intensity={intensity} distance={7} decay={1.4} color="#ffd9a6" />
     </group>
   );
 }
 
-/** Флаг-растяжка над доской с названием экзамена */
-export function Banner({ position, text }: { position: Vec3; text: string }) {
+/** Ковер под партами: мягкий узор, убирает ощущение пустого зала */
+export function Rug({ position, size }: { position: Vec3; size: [number, number] }) {
   const texture = useMemo(
     () =>
-      createCanvasTexture(1024, 128, (ctx, w, h) => {
-        ctx.fillStyle = '#1f3a5f';
+      createCanvasTexture(1024, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#6f3b2c';
         ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#e8c15a';
-        ctx.fillRect(0, h - 10, w, 10);
-        ctx.fillStyle = '#ffffff';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '700 58px system-ui, "Segoe UI", Roboto, Arial, sans-serif';
-        ctx.fillText(text, w / 2, h / 2);
+        ctx.strokeStyle = '#d9b77a';
+        ctx.lineWidth = 14;
+        ctx.strokeRect(30, 30, w - 60, h - 60);
+        ctx.strokeStyle = '#a9653f';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(62, 62, w - 124, h - 124);
+        // Ромбы по центру
+        ctx.fillStyle = '#8b4a33';
+        for (let i = 0; i < 7; i += 1) {
+          const cx = 160 + i * ((w - 320) / 6);
+          ctx.beginPath();
+          ctx.moveTo(cx, h / 2 - 70);
+          ctx.lineTo(cx + 55, h / 2);
+          ctx.lineTo(cx, h / 2 + 70);
+          ctx.lineTo(cx - 55, h / 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#d9b77a';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+        }
+        // Ворс
+        const rand = seeded(5);
+        for (let i = 0; i < 9000; i += 1) {
+          ctx.fillStyle = `rgba(${rand() > 0.5 ? '255,235,200' : '30,10,5'},${0.04 + rand() * 0.05})`;
+          ctx.fillRect(rand() * w, rand() * h, 2, 2);
+        }
       }).texture,
-    [text]
+    []
   );
   return (
-    <mesh position={position}>
-      <planeGeometry args={[3.6, 0.45]} />
-      <meshStandardMaterial map={texture} roughness={0.85} />
+    <mesh position={position} rotation-x={-Math.PI / 2} receiveShadow>
+      <planeGeometry args={size} />
+      <meshStandardMaterial map={texture} roughness={0.98} />
     </mesh>
+  );
+}
+
+/** Детские рисунки на веревочке с прищепками */
+export function DrawingsGarland({ position, rotationY = 0, width = 2.4 }: { position: Vec3; rotationY?: number; width?: number }) {
+  const sheets = useMemo(() => {
+    const rand = seeded(31);
+    const colors = ['#fef6e4', '#fff1c1', '#e8f4ff', '#fde2e4', '#e7f6e7'];
+    const count = Math.max(3, Math.floor(width / 0.42));
+    return Array.from({ length: count }, (_, i) => {
+      const x = -width / 2 + 0.25 + (i * (width - 0.5)) / (count - 1);
+      const sag = -0.08 * (1 - Math.pow((2 * (x + width / 2)) / width - 1, 2));
+      const texture = createCanvasTexture(128, 160, (ctx, w, h) => {
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.fillRect(0, 0, w, h);
+        // Солнце, дом, горы — простые рисунки
+        ctx.fillStyle = '#f2b134';
+        ctx.beginPath();
+        ctx.arc(30 + rand() * 60, 34, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ['#3b7dd8', '#2f9e6a', '#d9534f', '#8e5bd1'][i % 4];
+        ctx.beginPath();
+        ctx.moveTo(10, h - 20);
+        ctx.lineTo(50 + rand() * 20, 70 + rand() * 20);
+        ctx.lineTo(w - 10, h - 20);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#5a3d2b';
+        ctx.fillRect(w / 2 - 6, h - 40, 12, 20);
+      }).texture;
+      return { x, y: sag, tilt: (rand() - 0.5) * 0.15, texture };
+    });
+  }, [width]);
+  return (
+    <group position={position} rotation-y={rotationY}>
+      <mesh position={[0, -0.04, 0.005]} rotation-z={Math.PI / 2}>
+        <cylinderGeometry args={[0.004, 0.004, width, 6]} />
+        <meshStandardMaterial color="#c8b79a" />
+      </mesh>
+      {sheets.map((sheet, i) => (
+        <mesh key={i} position={[sheet.x, sheet.y - 0.2, 0.01]} rotation-z={sheet.tilt}>
+          <planeGeometry args={[0.28, 0.35]} />
+          <meshStandardMaterial map={sheet.texture} roughness={0.9} />
+        </mesh>
+      ))}
+    </group>
   );
 }

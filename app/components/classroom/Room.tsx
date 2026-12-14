@@ -12,25 +12,31 @@ import {
   createPlasterTexture,
   fitText,
 } from './textures';
-import { Bookshelf, DayWindow, LinearLamp, Plant } from './RoomDecor';
+import { Bookshelf, CeilingLight, DayWindow, DrawingsGarland, Plant, Rug } from './RoomDecor';
 import { SEAT_ORDER, brandFor, seatFor } from './brand';
 import { SEATING } from './avatarModel';
 import type { BoardInfo } from './types';
 
+/** Стол преподавателя: впереди слева, рядом с местом у доски */
+const TEACHER_DESK = { x: -2.9, z: 4.7 };
+
 /** Размеры класса (метры) */
 export const ROOM = {
-  halfWidth: 9,
-  back: -5,
-  front: 10,
-  height: 5.4,
+  halfWidth: 5.4,
+  back: -3.3,
+  front: 6.2,
+  height: 3.05,
 };
 
 /** Мебель, сквозь которую не ходит камера преподавателя (круги на полу) */
-export const ROOM_OBSTACLES = [{ x: -5.4, z: 5.2, r: 1.1 }];
+export const ROOM_OBSTACLES = [
+  { x: TEACHER_DESK.x, z: TEACHER_DESK.z, r: 0.85 },
+  { x: -ROOM.halfWidth + 0.3, z: 2.6, r: 0.6 },
+];
 
 const WOOD = '#8a5a36';
 const WOOD_DARK = '#4a2e1b';
-const OAK_PANEL = '#a87a52';
+const OAK_PANEL = '#b48455';
 const ALUMINIUM = '#b8bcc2';
 
 // ============================================================
@@ -40,8 +46,9 @@ const ALUMINIUM = '#b8bcc2';
 function Shell() {
   const floorMap = useMemo(() => createPlankTexture(), []);
   const wallMap = useMemo(() => {
-    const texture = createPlasterTexture('#ece5d6');
-    texture.repeat.set(6, 2);
+    // Теплый кремовый цвет вместо серого бетона
+    const texture = createPlasterTexture('#f2e2c4');
+    texture.repeat.set(4, 1.5);
     return texture;
   }, []);
 
@@ -59,7 +66,7 @@ function Shell() {
       {/* Потолок */}
       <mesh rotation-x={Math.PI / 2} position={[0, ROOM.height, centerZ]}>
         <planeGeometry args={[ROOM.halfWidth * 2, depth]} />
-        <meshStandardMaterial color="#f1eee7" roughness={0.95} />
+        <meshStandardMaterial color="#fbf6ec" roughness={0.95} />
       </mesh>
 
       {/* Задняя стена (с доской) */}
@@ -103,12 +110,13 @@ function Shell() {
 }
 
 function Wainscot() {
-  const h = 1.0;
+  const h = 0.78;
   const depth = ROOM.front - ROOM.back;
   const centerZ = (ROOM.front + ROOM.back) / 2;
   // Филенки: вертикальные планки поверх панели
-  const backSlats = Array.from({ length: 19 }, (_, i) => -ROOM.halfWidth + 0.5 + i);
-  const sideSlats = Array.from({ length: 15 }, (_, i) => ROOM.back + 0.5 + i);
+  const step = 0.6;
+  const backSlats = Array.from({ length: Math.floor((ROOM.halfWidth * 2 - 0.4) / step) + 1 }, (_, i) => -ROOM.halfWidth + 0.2 + i * step);
+  const sideSlats = Array.from({ length: Math.floor((depth - 0.4) / step) + 1 }, (_, i) => ROOM.back + 0.2 + i * step);
   return (
     <group>
       <mesh position={[0, h / 2, ROOM.back + 0.03]} receiveShadow>
@@ -235,12 +243,12 @@ function Chalkboard({ board }: { board: BoardInfo }) {
     canvas.redraw((ctx, w, h) => drawBoard(ctx, w, h, board));
   }, [board, canvas]);
 
-  const width = 5.6;
+  const width = 3.7;
   const height = (width * 900) / 2048;
   const profile = 0.07;
 
   return (
-    <group position={[0, 2.6, ROOM.back + 0.06]}>
+    <group position={[0, 1.78, ROOM.back + 0.06]}>
       {/* Подложка */}
       <mesh position={[0, 0, -0.01]}>
         <boxGeometry args={[width + 0.1, height + 0.1, 0.03]} />
@@ -629,7 +637,7 @@ function Chair() {
 /** Стол преподавателя рядом с камерой по умолчанию */
 function TeacherDesk() {
   return (
-    <group position={[-5.4, 0, 5.2]} rotation-y={Math.PI + 0.35}>
+    <group position={[TEACHER_DESK.x, 0, TEACHER_DESK.z]} rotation-y={Math.PI + 0.35} scale={0.78}>
       <RoundedBox args={[1.9, 0.07, 0.9]} radius={0.02} smoothness={3} position={[0, 0.78, 0]} castShadow receiveShadow>
         <meshStandardMaterial color={WOOD_DARK} roughness={0.5} />
       </RoundedBox>
@@ -677,37 +685,42 @@ export default function Room({
     <group>
       <Shell />
       <Chalkboard board={board} />
-      <CorkBoard position={[-4.15, 2.55, ROOM.back + 0.04]} />
-      <WallClock position={[4.15, 3.45, ROOM.back + 0.05]} />
+      <group position={[-2.75, 1.62, ROOM.back + 0.04]} scale={0.72}>
+        <CorkBoard position={[0, 0, 0]} />
+      </group>
+      <group position={[2.75, 2.25, ROOM.back + 0.05]} scale={0.75}>
+        <WallClock position={[0, 0, 0]} />
+      </group>
+      <DrawingsGarland position={[2.75, 1.62, ROOM.back + 0.03]} width={1.5} />
 
-      <DayWindow position={[ROOM.halfWidth - 0.1, 2.55, -2.6]} variant={0} />
-      <DayWindow position={[ROOM.halfWidth - 0.1, 2.55, 0.6]} variant={1} />
-      <DayWindow position={[ROOM.halfWidth - 0.1, 2.55, 3.8]} variant={2} />
+      {/* Окна справа: большие стекла, светлые рамы, теплые шторы */}
+      {[-1.7, 1.0, 3.7].map((z, i) => (
+        <DayWindow key={z} position={[ROOM.halfWidth - 0.07, 1.6, z]} variant={i} scale={0.72} />
+      ))}
 
-      <Poster
-        position={[-ROOM.halfWidth + 0.04, 2.6, -2.2]}
-        rotationY={Math.PI / 2}
-        title="МАТЕМАТИКА"
-        lines={MATH_LINES}
-        tint="#1f4e79"
-      />
-      <Poster
-        position={[-ROOM.halfWidth + 0.04, 2.6, 0.2]}
-        rotationY={Math.PI / 2}
-        title="КЫРГЫЗ ТИЛИ"
-        lines={LANG_LINES}
-        tint="#8e2c1f"
-      />
-      <Bookshelf position={[-ROOM.halfWidth + 0.3, 0, 3.0]} rotationY={Math.PI / 2} />
+      <group position={[-ROOM.halfWidth + 0.04, 1.62, -1.6]} rotation-y={Math.PI / 2} scale={0.72}>
+        <Poster position={[0, 0, 0]} rotationY={0} title="МАТЕМАТИКА" lines={MATH_LINES} tint="#1f4e79" />
+      </group>
+      <group position={[-ROOM.halfWidth + 0.04, 1.62, 0.4]} rotation-y={Math.PI / 2} scale={0.72}>
+        <Poster position={[0, 0, 0]} rotationY={0} title="КЫРГЫЗ ТИЛИ" lines={LANG_LINES} tint="#8e2c1f" />
+      </group>
+      <DrawingsGarland position={[-ROOM.halfWidth + 0.03, 2.62, -0.6]} rotationY={Math.PI / 2} width={3.4} />
+      <group position={[-ROOM.halfWidth + 0.22, 0, 2.6]} scale={0.75}>
+        <Bookshelf position={[0, 0, 0]} rotationY={Math.PI / 2} />
+      </group>
 
-      <Plant position={[-ROOM.halfWidth + 0.5, 0, ROOM.back + 0.5]} scale={1.15} />
-      <Plant position={[ROOM.halfWidth - 0.5, 0, ROOM.back + 0.5]} scale={1.15} />
-      <Plant position={[ROOM.halfWidth - 0.55, 0, 6.2]} />
+      <Plant position={[-ROOM.halfWidth + 0.45, 0, ROOM.back + 0.45]} />
+      <Plant position={[ROOM.halfWidth - 0.45, 0, ROOM.back + 0.45]} />
+      <Plant position={[ROOM.halfWidth - 0.45, 0, 5.4]} scale={0.9} />
+      <Plant position={[-ROOM.halfWidth + 0.45, 0, 4.0]} scale={0.8} />
 
-      <LinearLamp position={[0, 4.4, -0.4]} length={3.2} intensity={5} />
-      <LinearLamp position={[-3.6, 4.4, -0.4]} length={2.4} intensity={4} />
-      <LinearLamp position={[3.6, 4.4, -0.4]} length={2.4} intensity={4} />
-      <LinearLamp position={[0, 4.4, 3.4]} length={3.2} intensity={3.5} />
+      {/* Ковер под партами */}
+      <Rug position={[0, 0.004, -0.5]} size={[8.6, 2.9]} />
+
+      {/* Теплый свет с потолка */}
+      {[-2.6, 0, 2.6].flatMap((x) =>
+        [-0.9, 2.6].map((z) => <CeilingLight key={`${x}:${z}`} position={[x, ROOM.height, z]} intensity={z < 0 ? 2.4 : 1.8} />)
+      )}
 
       {SEAT_ORDER.map((provider) => {
         const seat = seatFor(provider);

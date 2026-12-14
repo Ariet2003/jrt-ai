@@ -12,10 +12,10 @@ export const EYE_HEIGHT = 1.28;
 export function overviewShot(aspect: number): CameraShot {
   if (aspect < 0.8) {
     // Вертикальный экран: отходим дальше, чтобы все парты были видны
-    return { position: [0, EYE_HEIGHT, 6.4], target: [0, 0.7, -0.4] };
+    return { position: [0, EYE_HEIGHT, 5.6], target: [0, 0.7, -0.4] };
   }
   if (aspect < 1.3) {
-    return { position: [0, EYE_HEIGHT, 5.4], target: [0, 0.72, -0.4] };
+    return { position: [0, EYE_HEIGHT, 5.1], target: [0, 0.72, -0.4] };
   }
   return { position: [0, EYE_HEIGHT, 4.6], target: [0, 0.75, -0.4] };
 }
