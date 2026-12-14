@@ -1,5 +1,19 @@
 # 3D-модели
 
+## agent-xbot.glb
+
+Человекоподобная модель X Bot со стандартным скелетом Mixamo и анимациями
+(idle, agree, headShake, walk, run и другими). Используется для учеников-агентов.
+
+- Источник: Mixamo (Adobe), https://www.mixamo.com; файл взят из примеров three.js,
+  `examples/models/gltf/Xbot.glb`
+- Условия: персонажи и анимации Mixamo можно бесплатно использовать в своих проектах,
+  в том числе коммерческих, но нельзя распространять или продавать отдельно как файлы
+  моделей (условия Adobe для Mixamo)
+
+Файл используется без изменений. Цвета, поза сидя и движения рук задаются в коде
+(`app/components/classroom/avatarModel.ts`).
+
 ## robot-expressive.glb
 
 Робот RobotExpressive с анимациями (Idle, Walking, Sitting, Yes, No, Wave, ThumbsUp и другими).

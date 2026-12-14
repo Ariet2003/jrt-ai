@@ -14,7 +14,7 @@ import {
 } from './textures';
 import { Bookshelf, DayWindow, LinearLamp, Plant } from './RoomDecor';
 import { SEAT_ORDER, brandFor, seatFor } from './brand';
-import { SEATING } from './robotModel';
+import { SEATING } from './avatarModel';
 import type { BoardInfo } from './types';
 
 /** Размеры класса (метры) */
