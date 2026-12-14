@@ -6,8 +6,8 @@ import { AdaptiveDpr, Environment, Lightformer, PerformanceMonitor } from '@reac
 import * as THREE from 'three';
 import Room from './Room';
 import Agent from './Agent';
-import Teacher from './Teacher';
 import CameraRig, { type CameraShot } from './CameraRig';
+import { pointerDrag } from './walkInput';
 import type { AgentVisual, BoardInfo } from './types';
 
 export interface ClassroomSceneProps {
@@ -40,13 +40,18 @@ export default function ClassroomScene(props: ClassroomSceneProps) {
     <Canvas
       shadows={quality === 'high'}
       dpr={[1, quality === 'high' ? 1.75 : 1.1]}
-      camera={{ fov: 45, near: 0.05, far: 60, position: [0, 2.55, 7] }}
+      camera={{ fov: 55, near: 0.05, far: 60, position: [0, 1.28, 4.6] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.0;
       }}
-      onPointerMissed={() => onSelect(null)}
+      // Жесты обрабатывает камера, браузер не прокручивает страницу
+      style={{ touchAction: 'none' }}
+      onPointerMissed={() => {
+        // Отпустили кнопку после осмотра класса — выбор не сбрасываем
+        if (pointerDrag.distance <= 6) onSelect(null);
+      }}
     >
       <PerformanceMonitor onDecline={() => setQuality('low')} />
       <AdaptiveDpr pixelated={false} />
@@ -87,7 +92,6 @@ export default function ClassroomScene(props: ClassroomSceneProps) {
             onSelect={onSelect}
           />
         ))}
-        <Teacher />
       </Suspense>
 
       <CameraRig shot={shot} shotKey={shotKey} />

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { PROVIDER_BRANDS, SEAT_ORDER, seatFor } from "./classroom/brand";
 import type { AgentMood, AgentVisual, AnswerFlash, BoardInfo } from "./classroom/types";
-import { overviewShot, type CameraShot } from "./classroom/camera";
+import { agentShot, overviewShot, type CameraShot } from "./classroom/camera";
+import TouchJoystick from "./classroom/TouchJoystick";
 import AgentInspector from "./exam/AgentInspector";
 import { BrandMark, CameraControls, GLASS, Scoreboard, SubjectStepper } from "./exam/ExamHud";
 import type {
@@ -541,14 +542,7 @@ export default function TestRunner() {
     setSelected(provider);
     if (!provider) return;
     const seat = seatFor(provider);
-    const [x, , z] = seat.position;
-    setShot((prev) => ({
-      value: {
-        position: [x * 1.08, 1.6, z + 1.65],
-        target: [x, 0.85, z - 0.4],
-      },
-      key: prev.key + 1,
-    }));
+    setShot((prev) => ({ value: agentShot(seat), key: prev.key + 1 }));
   }, []);
 
   const buttonLabel = pending
@@ -581,6 +575,9 @@ export default function TestRunner() {
           shotKey={shot.key}
         />
       </div>
+
+      {/* Ходьба по классу на сенсорном экране */}
+      <TouchJoystick className="fixed bottom-60 left-4 z-30 md:bottom-36" />
 
       {/* Верх: логотип и пульт экзамена */}
       <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-start justify-between gap-3 p-3 max-md:pt-16 sm:p-4 max-md:sm:pt-16">

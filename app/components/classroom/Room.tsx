@@ -25,6 +25,9 @@ export const ROOM = {
   height: 5.4,
 };
 
+/** Мебель, сквозь которую не ходит камера преподавателя (круги на полу) */
+export const ROOM_OBSTACLES = [{ x: -5.4, z: 5.2, r: 1.1 }];
+
 const WOOD = '#8a5a36';
 const WOOD_DARK = '#4a2e1b';
 const OAK_PANEL = '#a87a52';

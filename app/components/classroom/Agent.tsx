@@ -18,6 +18,7 @@ import {
   paintAvatar,
 } from './avatarModel';
 import type { AgentVisual } from './types';
+import { pointerDrag } from './walkInput';
 
 /** Сколько длится реакция на ответ, мс */
 const FLASH_MS = 1700;
@@ -235,6 +236,8 @@ export default function Agent({
       <group
         onClick={(event) => {
           event.stopPropagation();
+          // Перетаскивание (осмотр класса) — не клик
+          if (pointerDrag.distance > 6) return;
           onSelect(agent.provider);
         }}
         onPointerOver={(event) => {

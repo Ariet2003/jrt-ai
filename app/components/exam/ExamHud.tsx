@@ -193,7 +193,7 @@ export function CameraControls({ onOverview }: { onOverview: () => void }) {
       <button
         onClick={onOverview}
         className={`pointer-events-auto flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition hover:bg-[#1d1713]/85 ${GLASS}`}
-        title="Камераны баштапкы абалга кайтаруу"
+        title="Доскага, баштапкы орунга кайтуу"
       >
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4" />
@@ -201,7 +201,7 @@ export function CameraControls({ onOverview }: { onOverview: () => void }) {
         Жалпы көрүнүш
       </button>
       <div className={`hidden rounded-xl px-3 py-2 text-[11px] text-white/55 lg:block ${GLASS}`}>
-        Чычкан — айлантуу · дөңгөлөк — жакындатуу · WASD — класс боюнча басуу · агентти басыңыз — анын жооптору
+        Сүйрөө — тегеректи кароо · дөңгөлөк же эки манжа — алдыга, артка · WASD — басуу · агентти басыңыз — анын жооптору
       </div>
     </div>
   );
