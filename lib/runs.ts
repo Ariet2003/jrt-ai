@@ -2,6 +2,7 @@ import type { QuestionType, RunStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { OPTION_LABELS, SUBJECTS, getSubjectIndex } from '@/lib/test-config';
 import { loadModelPrices } from '@/lib/test-service';
+import { cleanupRunsSafely } from '@/lib/run-cleanup';
 
 // ============================================================
 // История прогонов: данные для страниц /runs и /runs/[id]
@@ -110,6 +111,7 @@ async function unpricedByParticipant(participantIds: number[]) {
 
 /** Список прогонов, новые сверху */
 export async function listRuns(limit = 100): Promise<RunSummary[]> {
+  await cleanupRunsSafely();
   const runs = await prisma.testRun.findMany({
     orderBy: { startedAt: 'desc' },
     take: limit,
@@ -209,6 +211,7 @@ export interface RunDetail {
 }
 
 export async function getRun(id: number): Promise<RunDetail | null> {
+  await cleanupRunsSafely();
   const run = await prisma.testRun.findUnique({
     where: { id },
     include: {

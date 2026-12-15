@@ -8,6 +8,7 @@ import {
 } from '@/lib/test-config';
 import { buildCredentials, type AiCredentials } from '@/lib/ai/providers';
 import { MODEL_PRICES_SETTING, readModelPrices } from '@/lib/ai/pricing';
+import { cleanupRunsSafely } from '@/lib/run-cleanup';
 
 export const QUESTION_TYPE_VALUES: QuestionType[] = SUBJECTS.map(
   (s) => s.questionType
@@ -81,6 +82,9 @@ export async function startSession(params: {
   if (!subject) {
     throw new Error(`Unknown question type: ${params.questionType}`);
   }
+
+  // Заодно убираем брошенные прогоны, чтобы история оставалась чистой
+  await cleanupRunsSafely();
 
   // Без ключей прогон не начинаем, чтобы в истории не оставались пустые прогоны
   const credentials = await loadCredentials();
