@@ -15,6 +15,7 @@ import {
 import { Bookshelf, CeilingLight, DayWindow, DrawingsGarland, Plant, Rug, WINDOW_SIZE } from './RoomDecor';
 import Outdoors from './Outdoors';
 import FrontWall, { frontWallObstacles } from './FrontWall';
+import { Backpack, Bin, DeskItems, Radiator, SillPlant, SmokeDetector, Socket } from './Details';
 import { SEAT_ORDER, brandFor, seatFor } from './brand';
 import { SEATING } from './avatarModel';
 import type { BoardInfo } from './types';
@@ -108,6 +109,9 @@ function Shell() {
     </group>
   );
 }
+
+/** Рюкзаки учеников: спокойные школьные цвета */
+const BACKPACKS = ['#2f5d8a', '#b5543a', '#3f7a5a', '#6b4f8a'];
 
 /** Окна в правой стене: центры по z, высота центра и масштаб */
 const WINDOWS = { z: [-1.7, 1.0, 3.7], y: 1.6, scale: 0.72 };
@@ -765,6 +769,22 @@ export default function Room({
         <DayWindow key={z} position={[ROOM.halfWidth - 0.07, WINDOWS.y, z]} scale={WINDOWS.scale} />
       ))}
       <Outdoors />
+      {WINDOWS.z.map((z, i) => (
+        <group key={`sill${z}`}>
+          <Radiator position={[ROOM.halfWidth - 0.14, 0.4, z]} width={0.96} />
+          <SillPlant position={[ROOM.halfWidth - 0.2, 0.705, z - 0.3]} kind={i} />
+          <SillPlant position={[ROOM.halfWidth - 0.18, 0.705, z + 0.28]} kind={i + 1} />
+        </group>
+      ))}
+
+      {/* Розетки, урна у учительского стола, датчики дыма */}
+      <Socket position={[-ROOM.halfWidth + 0.065, 0.32, 0.9]} rotationY={Math.PI / 2} />
+      <Socket position={[-ROOM.halfWidth + 0.065, 0.32, 4.6]} rotationY={Math.PI / 2} />
+      <Socket position={[ROOM.halfWidth - 0.065, 0.32, ROOM.back + 1.2]} rotationY={-Math.PI / 2} />
+      <Bin position={[TEACHER_DESK.x + 0.95, 0, TEACHER_DESK.z + 0.45]} />
+      {[-1.3, 2.4].map((z) => (
+        <SmokeDetector key={z} position={[1.3, ROOM.height, z]} />
+      ))}
 
       <group position={[-ROOM.halfWidth + 0.04, 1.62, -1.6]} rotation-y={Math.PI / 2} scale={0.72}>
         <Poster position={[0, 0, 0]} rotationY={0} title="МАТЕМАТИКА" lines={MATH_LINES} tint="#1f4e79" />
@@ -795,9 +815,11 @@ export default function Room({
         return (
           <group key={provider} position={seat.position} rotation-y={seat.rotationY}>
             <StudentDesk name={names[provider] ?? brandFor(provider).name} />
+            <DeskItems top={SEATING.deskTop} variant={SEAT_ORDER.indexOf(provider)} />
             <group position={[0, 0, SEATING.chairZ]}>
               <Chair />
             </group>
+            <Backpack position={[0.5, 0, SEATING.chairZ - 0.05]} rotationY={-0.5} color={BACKPACKS[SEAT_ORDER.indexOf(provider) % BACKPACKS.length]} />
           </group>
         );
       })}
