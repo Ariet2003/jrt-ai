@@ -62,12 +62,11 @@ function renderEmphasis(text: string, singleStar: StarMode) {
       return singleStar === "bold" ? <strong key={index}>{inner}</strong> : <em key={index}>{inner}</em>;
     }
     if (/^_{4,}$/.test(token)) {
+      // Пропуск показываем подчеркиваниями, как в бланке ЖРТ, а не сплошной чертой
       return (
-        <span
-          key={index}
-          aria-label="пропуск"
-          className="mx-1 inline-block w-20 translate-y-[-0.2em] border-b-2 border-current align-middle opacity-60"
-        />
+        <span key={index} aria-label="пропуск" className="mx-0.5 whitespace-nowrap font-mono tracking-[0.12em] opacity-70">
+          {"_".repeat(Math.min(Math.max(token.length, 5), 8))}
+        </span>
       );
     }
     return <Fragment key={index}>{token}</Fragment>;
