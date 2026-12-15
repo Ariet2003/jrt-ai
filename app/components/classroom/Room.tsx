@@ -14,6 +14,7 @@ import {
 } from './textures';
 import { Bookshelf, CeilingLight, DayWindow, DrawingsGarland, Plant, Rug, WINDOW_SIZE } from './RoomDecor';
 import Outdoors from './Outdoors';
+import FrontWall, { frontWallObstacles } from './FrontWall';
 import { SEAT_ORDER, brandFor, seatFor } from './brand';
 import { SEATING } from './avatarModel';
 import type { BoardInfo } from './types';
@@ -33,6 +34,7 @@ export const ROOM = {
 export const ROOM_OBSTACLES = [
   { x: TEACHER_DESK.x, z: TEACHER_DESK.z, r: 0.85 },
   { x: -ROOM.halfWidth + 0.3, z: 2.6, r: 0.6 },
+  ...frontWallObstacles(ROOM.front),
 ];
 
 const WOOD = '#8a5a36';
@@ -748,6 +750,7 @@ export default function Room({
   return (
     <group>
       <Shell />
+      <FrontWall front={ROOM.front} halfWidth={ROOM.halfWidth} height={ROOM.height} />
       <Chalkboard board={board} />
       <group position={[-2.75, 1.62, ROOM.back + 0.04]} scale={0.72}>
         <CorkBoard position={[0, 0, 0]} />
