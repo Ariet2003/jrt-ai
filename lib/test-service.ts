@@ -189,18 +189,73 @@ export async function refreshParticipantTotals(
   });
 }
 
+/** Ответ без ошибки: модель реально ответила (даже если ответ не распознан) */
+export const REAL_ANSWER = { errorMessage: null } satisfies Prisma.AiAnswerWhereInput;
+
+/** Сколько реальных ответов есть в предмете */
+export async function countRealAnswers(sessionId: number): Promise<number> {
+  return prisma.aiAnswer.count({
+    where: { ...REAL_ANSWER, participant: { sessionId } },
+  });
+}
+
+export type FinishResult =
+  | { deleted: false; session: SessionWithParticipants }
+  | {
+      deleted: true;
+      /** Прогон тоже удален: в нем не осталось ни одного предмета */
+      runDeleted: boolean;
+      runId: number;
+      questionType: QuestionType;
+    };
+
+/**
+ * Удаляет предмет без реальных ответов, а вместе с ним и прогон,
+ * если в прогоне больше ничего не осталось. Возвращает, удален ли прогон.
+ */
+export async function discardSession(
+  sessionId: number,
+  testRunId: number,
+  finishedAt: Date
+): Promise<boolean> {
+  await prisma.testSession.delete({ where: { id: sessionId } });
+  const remaining = await prisma.testSession.count({ where: { testRunId } });
+  if (remaining === 0) {
+    await prisma.testRun.deleteMany({ where: { id: testRunId } });
+    return true;
+  }
+  // Прогон с уже сохраненными предметами остается, но помечается как прерванный
+  await prisma.testRun.update({
+    where: { id: testRunId },
+    data: { status: 'FAILED', finishedAt },
+  });
+  return false;
+}
+
 /**
  * Завершает сессию: помечает участников и саму сессию,
  * а также закрывает прогон, если это был последний предмет.
+ * Предмет, в котором ни один ИИ не ответил без ошибки, не сохраняется,
+ * а прогон без сохраненных предметов удаляется целиком.
  */
 export async function finishSession(
   sessionId: number,
   status: Extract<RunStatus, 'COMPLETED' | 'TIMEOUT' | 'FAILED'>
-): Promise<SessionWithParticipants | null> {
+): Promise<FinishResult | null> {
   const session = await findSession(sessionId);
   if (!session) return null;
 
   const finishedAt = new Date();
+
+  if ((await countRealAnswers(sessionId)) === 0) {
+    const runDeleted = await discardSession(sessionId, session.testRunId, finishedAt);
+    return {
+      deleted: true,
+      runDeleted,
+      runId: session.testRunId,
+      questionType: session.questionType,
+    };
+  }
 
   await prisma.$transaction([
     prisma.aiParticipant.updateMany({
@@ -221,7 +276,8 @@ export async function finishSession(
     });
   }
 
-  return findSession(sessionId);
+  const finished = await findSession(sessionId);
+  return finished ? { deleted: false, session: finished } : null;
 }
 
 /** Метки вариантов (А, Б, В, ...) по количеству вариантов */

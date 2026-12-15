@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { RunStatus } from '@prisma/client';
-import { getNextSubject } from '@/lib/test-config';
+import { getNextSubject, getSubjectByType } from '@/lib/test-config';
 import {
   findSession,
   finishSession,
@@ -79,19 +79,36 @@ export async function PATCH(
       ? body.status
       : 'COMPLETED';
 
-    const session = await finishSession(
+    const result = await finishSession(
       sessionId,
       status as 'COMPLETED' | 'TIMEOUT' | 'FAILED'
     );
 
-    if (!session) {
+    if (!result) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
     }
 
-    const next = getNextSubject(session.questionType);
+    // Ни один ИИ не ответил без ошибки — предмет (и пустой прогон) не сохранены
+    if (result.deleted) {
+      const subject = getSubjectByType(result.questionType);
+      const next = getNextSubject(result.questionType);
+      return NextResponse.json({
+        session: null,
+        deleted: true,
+        runDeleted: result.runDeleted,
+        runId: result.runDeleted ? null : result.runId,
+        subject: { questionType: result.questionType, title: subject?.title ?? result.questionType },
+        nextSubject: next
+          ? { questionType: next.questionType, title: next.title }
+          : null,
+      });
+    }
+
+    const next = getNextSubject(result.session.questionType);
 
     return NextResponse.json({
-      session: serializeSession(session),
+      session: serializeSession(result.session),
+      deleted: false,
       nextSubject: next
         ? { questionType: next.questionType, title: next.title }
         : null,

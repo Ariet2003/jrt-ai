@@ -169,6 +169,24 @@ export default function TestRunner() {
 
         if (!response.ok) return;
 
+        // Ни один ИИ не ответил без ошибки: предмет не сохранен, прогон тоже, если он пустой
+        if (data.deleted) {
+          const subject = data.subject as SubjectRefDto;
+          const runId = (data.runId as number | null) ?? null;
+          setSession((prev) => (prev ? { ...prev, status: "FAILED" } : prev));
+          setError(
+            `«${subject.title}» боюнча бир дагы жасалма интеллект катасыз жооп бере алган жок, ошондуктан бул предмет сакталган жок.` +
+              (data.runDeleted ? " Прогон тарыхка жазылган жок." : "")
+          );
+          // Повтор того же предмета (в том же прогоне, если он остался)
+          setPending({
+            questionType: subject.questionType,
+            title: subject.title,
+            runId,
+          });
+          return;
+        }
+
         const closed = data.session as SessionDto;
         const next = data.nextSubject as SubjectRefDto | null;
         setSession(closed);
