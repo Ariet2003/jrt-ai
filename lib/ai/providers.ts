@@ -4,6 +4,7 @@ import {
   ANTHROPIC_ONLY_LINEUP,
   readAiMode,
 } from './lineup';
+import { loadImages } from './images';
 
 export interface AiCredentials {
   /** Место участника (цвет и парта в классе, поле provider в БД) */
@@ -172,8 +173,12 @@ async function callOpenAiCompatible(
   const content: unknown[] = [{ type: 'text', text: request.prompt }];
 
   if (supportsImages) {
-    for (const url of request.imageUrls) {
-      content.push({ type: 'image_url', image_url: { url } });
+    // Картинки отправляем внутри запроса, чтобы API не ходил за ними сам
+    for (const image of await loadImagesOrFail(request.imageUrls)) {
+      content.push({
+        type: 'image_url',
+        image_url: { url: `data:${image.mediaType};base64,${image.data}` },
+      });
     }
   }
 
@@ -202,9 +207,12 @@ async function callAnthropic(
   credentials: AiCredentials,
   request: AiRequest
 ): Promise<string> {
-  const content: unknown[] = request.imageUrls.map((url) => ({
+  // Скачиваем картинки сами: если API Anthropic качает их по ссылке,
+  // медленный хостинг дает 400 «timed out while trying to download the file»
+  const images = await loadImagesOrFail(request.imageUrls);
+  const content: unknown[] = images.map((image) => ({
     type: 'image',
-    source: { type: 'url', url },
+    source: { type: 'base64', media_type: image.mediaType, data: image.data },
   }));
   content.push({ type: 'text', text: request.prompt });
 
@@ -237,23 +245,14 @@ async function callAnthropic(
   return text;
 }
 
-/** Gemini принимает картинки только как inline-данные, поэтому скачиваем их */
-async function fetchImageAsInlineData(
-  url: string
-): Promise<{ mimeType: string; data: string } | null> {
+/** Картинки вопроса или понятная ошибка, если какую-то не удалось скачать */
+async function loadImagesOrFail(urls: string[]) {
   try {
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (!response.ok) return null;
-
-    const mimeType = response.headers.get('content-type') ?? 'image/png';
-    if (!mimeType.startsWith('image/')) return null;
-
-    const buffer = Buffer.from(await response.arrayBuffer());
-    return { mimeType, data: buffer.toString('base64') };
-  } catch {
-    return null;
+    return await loadImages(urls);
+  } catch (error) {
+    throw new AiProviderError(
+      error instanceof Error ? error.message : 'Сүрөттү жүктөө мүмкүн болгон жок'
+    );
   }
 }
 
@@ -263,13 +262,10 @@ async function callGoogle(
 ): Promise<string> {
   const parts: unknown[] = [{ text: request.prompt }];
 
-  for (const url of request.imageUrls) {
-    const inline = await fetchImageAsInlineData(url);
-    if (inline) {
-      parts.push({
-        inline_data: { mime_type: inline.mimeType, data: inline.data },
-      });
-    }
+  for (const image of await loadImagesOrFail(request.imageUrls)) {
+    parts.push({
+      inline_data: { mime_type: image.mediaType, data: image.data },
+    });
   }
 
   const data = (await postJson(
