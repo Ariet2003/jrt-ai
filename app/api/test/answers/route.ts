@@ -9,12 +9,13 @@ import {
 import { costOf } from '@/lib/ai/pricing';
 import { askAi } from '@/lib/ai/providers';
 import {
-  SYSTEM_PROMPT,
+  ANSWER_FORMAT,
   buildPrompt,
   labelForIndex,
   parseReply,
   toAbsoluteUrl,
 } from '@/lib/ai/grading';
+import { buildSystemPrompt } from '@/lib/ai/zhrt-guide';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -138,7 +139,11 @@ export async function POST(request: Request) {
     } else {
       try {
         const reply = await askAi(credentials, {
-          system: SYSTEM_PROMPT,
+          system: buildSystemPrompt(
+            session.questionType,
+            subject?.title ?? session.questionType,
+            ANSWER_FORMAT
+          ),
           prompt,
           imageUrls,
         });
