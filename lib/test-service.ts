@@ -60,6 +60,14 @@ export async function findSession(
   });
 }
 
+/** Ошибка, из-за которой прогон не начинается: показывается пользователю как есть */
+export class RunStartError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RunStartError';
+  }
+}
+
 /**
  * Создает (или возвращает существующую) сессию по предмету.
  * Участники создаются для всех 4 провайдеров; те, у кого нет API ключа,
@@ -74,13 +82,39 @@ export async function startSession(params: {
     throw new Error(`Unknown question type: ${params.questionType}`);
   }
 
+  // Без ключей прогон не начинаем, чтобы в истории не оставались пустые прогоны
+  const credentials = await loadCredentials();
+  if (!credentials.some((c) => c.apiKey)) {
+    throw new RunStartError(
+      'Бир дагы жасалма интеллекттин API ачкычы жок. Тууралоолордон (⚙️) ачкычтарды киргизиңиз.'
+    );
+  }
+
+  const questions = await prisma.question.findMany({
+    where: { questionType: params.questionType },
+    select: { id: true, points: true },
+    orderBy: { id: 'asc' },
+  });
+
+  if (questions.length === 0) {
+    throw new RunStartError(`«${subject.title}» боюнча суроолор базада жок`);
+  }
+
   // Существующий прогон или новый
   let runId = params.testRunId ?? null;
   if (runId !== null) {
     const existingRun = await prisma.testRun.findUnique({
       where: { id: runId },
     });
-    if (!existingRun) runId = null;
+    if (!existingRun) {
+      runId = null;
+    } else if (existingRun.status !== 'RUNNING') {
+      // Продолжение прогона (например, повтор предмета после сбоя)
+      await prisma.testRun.update({
+        where: { id: runId },
+        data: { status: 'RUNNING', finishedAt: null },
+      });
+    }
   }
   if (runId === null) {
     const run = await prisma.testRun.create({ data: { status: 'RUNNING' } });
@@ -96,13 +130,6 @@ export async function startSession(params: {
     return { session: existing, runId };
   }
 
-  const questions = await prisma.question.findMany({
-    where: { questionType: params.questionType },
-    select: { id: true, points: true },
-    orderBy: { id: 'asc' },
-  });
-
-  const credentials = await loadCredentials();
   const startedAt = new Date();
   const durationSec = subject.durationMin * 60;
 

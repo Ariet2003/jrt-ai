@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { SUBJECTS, getNextSubject } from '@/lib/test-config';
 import {
+  RunStartError,
   isQuestionType,
   loadQuestionRefs,
   serializeSession,
@@ -40,6 +41,12 @@ export async function POST(request: Request) {
         : null,
     });
   } catch (error) {
+    if (error instanceof RunStartError) {
+      return NextResponse.json(
+        { error: 'Cannot start test', details: error.message },
+        { status: 400 }
+      );
+    }
     console.error('Error starting test session:', error);
     return NextResponse.json(
       {
