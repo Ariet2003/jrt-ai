@@ -47,14 +47,12 @@ interface Rig {
   no: THREE.AnimationAction;
   /** Руками управляем сами (миксер их не трогает): парта, письмо, поднятая рука */
   arms: ArmBone[];
-  body: THREE.MeshPhysicalMaterial;
   eyes: AvatarEyes | null;
   dispose: () => void;
 }
 
 const tmpQuat = new THREE.Quaternion();
 const tmpEuler = new THREE.Euler();
-const tmpColor = new THREE.Color();
 /** Ученик-агент: человекоподобная риггованная модель, сидит за партой и пишет ответы */
 export default function Agent({
   agent,
@@ -146,7 +144,6 @@ export default function Agent({
       yes: once(clips.yes),
       no: once(clips.no),
       arms,
-      body: materials.body,
       eyes,
       dispose: () => {
         eyes?.dispose();
@@ -211,13 +208,8 @@ export default function Agent({
         for (const eye of r.eyes.lids) eye.scale.setY(lid);
       }
 
-      // Подсветка корпуса при проверке ответа
-      const glow = flash ? Math.max(0, 1 - flashAge / FLASH_MS) : 0;
-      if (flash) r.body.emissive.set(FLASH_COLORS[flash]);
-      else if (winner) r.body.emissive.set('#ffd54a');
-      r.body.emissiveIntensity = winner && !flash ? 0.16 + Math.sin(t * 3) * 0.05 : glow * 0.5;
-      const failed = agent.mood === 'failed';
-      r.body.color.lerp(tmpColor.set(failed ? '#6b6e76' : brand.accent), 1 - Math.exp(-4 * delta));
+      // Цвет корпуса всегда цвет модели: экзамен его не меняет.
+      // Итог ответа видно по кивку и по волне на полу.
     }
 
     // Пузырьки мыслей над головой
