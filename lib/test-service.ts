@@ -7,6 +7,7 @@ import {
   OPTION_LABELS,
 } from '@/lib/test-config';
 import { buildCredentials, type AiCredentials } from '@/lib/ai/providers';
+import { MODEL_PRICES_SETTING, readModelPrices } from '@/lib/ai/pricing';
 
 export const QUESTION_TYPE_VALUES: QuestionType[] = SUBJECTS.map(
   (s) => s.questionType
@@ -17,6 +18,14 @@ export function isQuestionType(value: unknown): value is QuestionType {
     typeof value === 'string' &&
     QUESTION_TYPE_VALUES.includes(value as QuestionType)
   );
+}
+
+/** Цены моделей: из настроек поверх цен по умолчанию */
+export async function loadModelPrices() {
+  const row = await prisma.setting.findUnique({
+    where: { key: MODEL_PRICES_SETTING },
+  });
+  return readModelPrices(row?.value);
 }
 
 /** Читает настройки нейросетей из БД и превращает в список участников */
@@ -131,7 +140,13 @@ export async function refreshParticipantTotals(
 ): Promise<void> {
   const answers = await prisma.aiAnswer.findMany({
     where: { participantId },
-    select: { isCorrect: true, pointsEarned: true },
+    select: {
+      isCorrect: true,
+      pointsEarned: true,
+      inputTokens: true,
+      outputTokens: true,
+      costUsd: true,
+    },
   });
 
   await prisma.aiParticipant.update({
@@ -140,6 +155,9 @@ export async function refreshParticipantTotals(
       answeredCount: answers.length,
       correctCount: answers.filter((a) => a.isCorrect).length,
       score: answers.reduce((sum, a) => sum + a.pointsEarned, 0),
+      inputTokens: answers.reduce((sum, a) => sum + (a.inputTokens ?? 0), 0),
+      outputTokens: answers.reduce((sum, a) => sum + (a.outputTokens ?? 0), 0),
+      costUsd: answers.reduce((sum, a) => sum + (a.costUsd ?? 0), 0),
     },
   });
 }

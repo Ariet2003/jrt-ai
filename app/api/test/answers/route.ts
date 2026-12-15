@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSubjectByType } from '@/lib/test-config';
-import { loadCredentials, refreshParticipantTotals } from '@/lib/test-service';
+import {
+  loadCredentials,
+  loadModelPrices,
+  refreshParticipantTotals,
+} from '@/lib/test-service';
+import { costOf } from '@/lib/ai/pricing';
 import { askAi } from '@/lib/ai/providers';
 import {
   SYSTEM_PROMPT,
@@ -123,6 +128,9 @@ export async function POST(request: Request) {
     let reasoning: string | null = null;
     let rawResponse: string | null = null;
     let latencyMs: number | null = null;
+    let inputTokens: number | null = null;
+    let outputTokens: number | null = null;
+    let costUsd: number | null = null;
     let errorMessage: string | null = null;
 
     if (!credentials) {
@@ -136,6 +144,16 @@ export async function POST(request: Request) {
         });
         rawResponse = reply.text.slice(0, 10000);
         latencyMs = reply.latencyMs;
+        if (reply.usage) {
+          inputTokens = reply.usage.inputTokens;
+          outputTokens = reply.usage.outputTokens;
+          costUsd = costOf(
+            await loadModelPrices(),
+            credentials.model,
+            inputTokens,
+            outputTokens
+          );
+        }
         const parsed = parseReply(reply.text, question.options.length);
         selectedIndex = parsed.selectedIndex;
         reasoning = parsed.reasoning;
@@ -164,6 +182,9 @@ export async function POST(request: Request) {
         isCorrect,
         pointsEarned: isCorrect ? question.points : 0,
         latencyMs,
+        inputTokens,
+        outputTokens,
+        costUsd,
         rawResponse,
         reasoning,
         errorMessage,

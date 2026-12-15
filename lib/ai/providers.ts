@@ -27,9 +27,28 @@ export interface AiRequest {
   imageUrls: string[];
 }
 
+/** Сколько токенов ушло на запрос (по данным самого API) */
+export interface AiUsage {
+  /** Входные токены: инструкция, вопрос, картинки */
+  inputTokens: number;
+  /** Выходные токены, включая рассуждение модели */
+  outputTokens: number;
+}
+
 export interface AiReply {
   text: string;
   latencyMs: number;
+  /** null — API не прислал данные о токенах */
+  usage: AiUsage | null;
+}
+
+interface ProviderResult {
+  text: string;
+  usage: AiUsage | null;
+}
+
+function toCount(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
 /**
@@ -169,7 +188,7 @@ async function callOpenAiCompatible(
   credentials: AiCredentials,
   request: AiRequest,
   supportsImages: boolean
-): Promise<string> {
+): Promise<ProviderResult> {
   const content: unknown[] = [{ type: 'text', text: request.prompt }];
 
   if (supportsImages) {
@@ -194,19 +213,28 @@ async function callOpenAiCompatible(
     }
   )) as {
     choices?: { message?: { content?: string | null } }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
   };
 
   const text = data.choices?.[0]?.message?.content ?? '';
   if (!text.trim()) {
     throw new AiProviderError('Empty response from model');
   }
-  return text;
+  return {
+    text,
+    usage: data.usage
+      ? {
+          inputTokens: toCount(data.usage.prompt_tokens),
+          outputTokens: toCount(data.usage.completion_tokens),
+        }
+      : null,
+  };
 }
 
 async function callAnthropic(
   credentials: AiCredentials,
   request: AiRequest
-): Promise<string> {
+): Promise<ProviderResult> {
   // Скачиваем картинки сами: если API Anthropic качает их по ссылке,
   // медленный хостинг дает 400 «timed out while trying to download the file»
   const images = await loadImagesOrFail(request.imageUrls);
@@ -232,7 +260,15 @@ async function callAnthropic(
         ? { output_config: { effort: credentials.effort } }
         : {}),
     }
-  )) as { content?: { type: string; text?: string }[] };
+  )) as {
+    content?: { type: string; text?: string }[];
+    usage?: {
+      input_tokens?: number;
+      output_tokens?: number;
+      cache_creation_input_tokens?: number;
+      cache_read_input_tokens?: number;
+    };
+  };
 
   const text = (data.content ?? [])
     .filter((part) => part.type === 'text')
@@ -242,7 +278,20 @@ async function callAnthropic(
   if (!text.trim()) {
     throw new AiProviderError('Empty response from model');
   }
-  return text;
+  const usage = data.usage;
+  return {
+    text,
+    usage: usage
+      ? {
+          // Кэш промптов мы не включаем, но если он появится — тоже входные токены
+          inputTokens:
+            toCount(usage.input_tokens) +
+            toCount(usage.cache_creation_input_tokens) +
+            toCount(usage.cache_read_input_tokens),
+          outputTokens: toCount(usage.output_tokens),
+        }
+      : null,
+  };
 }
 
 /** Картинки вопроса или понятная ошибка, если какую-то не удалось скачать */
@@ -259,7 +308,7 @@ async function loadImagesOrFail(urls: string[]) {
 async function callGoogle(
   credentials: AiCredentials,
   request: AiRequest
-): Promise<string> {
+): Promise<ProviderResult> {
   const parts: unknown[] = [{ text: request.prompt }];
 
   for (const image of await loadImagesOrFail(request.imageUrls)) {
@@ -279,6 +328,11 @@ async function callGoogle(
     }
   )) as {
     candidates?: { content?: { parts?: { text?: string }[] } }[];
+    usageMetadata?: {
+      promptTokenCount?: number;
+      candidatesTokenCount?: number;
+      thoughtsTokenCount?: number;
+    };
   };
 
   const text = (data.candidates?.[0]?.content?.parts ?? [])
@@ -288,7 +342,17 @@ async function callGoogle(
   if (!text.trim()) {
     throw new AiProviderError('Empty response from model');
   }
-  return text;
+  const meta = data.usageMetadata;
+  return {
+    text,
+    usage: meta
+      ? {
+          inputTokens: toCount(meta.promptTokenCount),
+          // Рассуждение Gemini считается отдельно, но оплачивается как выход
+          outputTokens: toCount(meta.candidatesTokenCount) + toCount(meta.thoughtsTokenCount),
+        }
+      : null,
+  };
 }
 
 /** Единая точка вызова любого провайдера */
@@ -301,11 +365,11 @@ export async function askAi(
   }
 
   const startedAt = Date.now();
-  let text: string;
+  let result: ProviderResult;
 
   switch (credentials.api) {
     case 'OPENAI':
-      text = await callOpenAiCompatible(
+      result = await callOpenAiCompatible(
         'https://api.openai.com/v1',
         credentials,
         request,
@@ -314,7 +378,7 @@ export async function askAi(
       break;
     case 'DEEPSEEK':
       // DeepSeek API совместим с OpenAI; флагман deepseek-v4-pro картинки не принимает
-      text = await callOpenAiCompatible(
+      result = await callOpenAiCompatible(
         'https://api.deepseek.com',
         credentials,
         request,
@@ -322,14 +386,14 @@ export async function askAi(
       );
       break;
     case 'ANTHROPIC':
-      text = await callAnthropic(credentials, request);
+      result = await callAnthropic(credentials, request);
       break;
     case 'GOOGLE':
-      text = await callGoogle(credentials, request);
+      result = await callGoogle(credentials, request);
       break;
     default:
       throw new AiProviderError(`Unsupported provider: ${credentials.api}`);
   }
 
-  return { text, latencyMs: Date.now() - startedAt };
+  return { text: result.text, usage: result.usage, latencyMs: Date.now() - startedAt };
 }

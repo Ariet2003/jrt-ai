@@ -161,6 +161,9 @@ model AiParticipant {
   answeredCount Int          @default(0) @map("answered_count")
   correctCount  Int          @default(0) @map("correct_count")
   score         Int          @default(0)                  // Сумма набранных баллов
+  inputTokens   Int          @default(0) @map("input_tokens")   // Сумма входных токенов за все ответы
+  outputTokens  Int          @default(0) @map("output_tokens")  // Сумма выходных токенов (с рассуждением)
+  costUsd       Float        @default(0) @map("cost_usd")       // Сумма расходов в $ по ответам с известной ценой
   errorMessage  String?      @map("error_message") @db.Text
 
   startedAt     DateTime     @default(now()) @map("started_at")
@@ -189,6 +192,9 @@ model AiAnswer {
   isCorrect        Boolean       @default(false) @map("is_correct")
   pointsEarned     Int           @default(0) @map("points_earned")
   latencyMs        Int?          @map("latency_ms")
+  inputTokens      Int?          @map("input_tokens")      // Входные токены (по данным API)
+  outputTokens     Int?          @map("output_tokens")     // Выходные токены, включая рассуждение
+  costUsd          Float?        @map("cost_usd")          // Стоимость ответа в $ по цене на момент ответа
   rawResponse      String?       @map("raw_response") @db.Text
   reasoning        String?       @db.Text                  // Краткое рассуждение модели перед ответом
   errorMessage     String?       @map("error_message") @db.Text
