@@ -49,6 +49,32 @@ interface Rig {
 }
 
 const tmpQuat = new THREE.Quaternion();
+const labelPos = new THREE.Vector3();
+const labelCam = new THREE.Vector3();
+const labelDir = new THREE.Vector3();
+
+/** Отступы подписи от краев экрана: сверху пульт экзамена, снизу табло */
+const LABEL_EDGE = { side: 76, top: 104, bottom: 236 };
+
+/**
+ * Где на экране стоит подпись агента. Подпись всегда остается в кадре:
+ * если агент у края или за краем экрана, она прижимается к краю, а не
+ * пропадает. Агент за спиной — подпись прячется (drei скрывает ее сам).
+ */
+function labelScreenPosition(el: THREE.Object3D, camera: THREE.Camera, size: { width: number; height: number }) {
+  labelPos.setFromMatrixPosition(el.matrixWorld);
+  labelCam.setFromMatrixPosition(camera.matrixWorld);
+  camera.getWorldDirection(labelDir);
+  if (labelCam.subVectors(labelPos, labelCam).dot(labelDir) <= 0) return [-9999, -9999];
+  labelPos.project(camera);
+  const x = ((labelPos.x + 1) / 2) * size.width;
+  const y = ((1 - labelPos.y) / 2) * size.height;
+  const bottom = Math.max(LABEL_EDGE.top + 24, size.height - LABEL_EDGE.bottom);
+  return [
+    THREE.MathUtils.clamp(x, LABEL_EDGE.side, Math.max(LABEL_EDGE.side, size.width - LABEL_EDGE.side)),
+    THREE.MathUtils.clamp(y, LABEL_EDGE.top, bottom),
+  ];
+}
 const tmpEuler = new THREE.Euler();
 const tmpColor = new THREE.Color();
 
@@ -282,7 +308,13 @@ export default function Agent({
       </mesh>
 
       {/* Подпись над головой */}
-      <Html position={[0, 1.22, centerZ]} center distanceFactor={7} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+      <Html
+        position={[0, 1.22, centerZ]}
+        center
+        calculatePosition={labelScreenPosition}
+        zIndexRange={[20, 0]}
+        style={{ pointerEvents: 'none' }}
+      >
         <div className="select-none whitespace-nowrap rounded-full border border-white/15 bg-black/60 px-3 py-1 text-[13px] font-semibold text-white shadow-lg backdrop-blur-md">
           <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: brand.accent }} />
           {agent.name}
