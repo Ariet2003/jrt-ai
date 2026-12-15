@@ -14,6 +14,8 @@ import {
   STUDENT_SCALE,
   additiveClip,
   applySeatedPose,
+  attachEyes,
+  type AvatarEyes,
   bone,
   paintAvatar,
 } from './avatarModel';
@@ -45,6 +47,7 @@ interface Rig {
   /** Руками управляем сами (миксер их не трогает): парта, письмо, поднятая рука */
   arms: ArmBone[];
   body: THREE.MeshPhysicalMaterial;
+  eyes: AvatarEyes | null;
   dispose: () => void;
 }
 
@@ -124,6 +127,7 @@ export default function Agent({
     // Поза сидя ставится до запуска миксера: он запоминает ее как исходную
     // и добавляет дыхание и кивки поверх.
     applySeatedPose(root);
+    const eyes = attachEyes(root);
 
     const mixer = new THREE.AnimationMixer(root);
     const breathe = mixer.clipAction(clips.breathe);
@@ -158,7 +162,9 @@ export default function Agent({
       no: once(clips.no),
       arms,
       body: materials.body,
+      eyes,
       dispose: () => {
+        eyes?.dispose();
         mixer.stopAllAction();
         mixer.uncacheRoot(root);
         materials.body.dispose();
@@ -210,6 +216,14 @@ export default function Agent({
             arm.bone.quaternion.multiply(tmpQuat.setFromEuler(tmpEuler.set(0, scribble * 0.35, 0)));
           }
         }
+      }
+
+      // Моргание: раз в несколько секунд у каждого агента в свое время
+      if (r.eyes) {
+        const cycle = (t + phase * 1.9) % 4.3;
+        const blink = cycle < 0.14 ? Math.abs(Math.cos((cycle / 0.14) * Math.PI)) : 1;
+        const lid = Math.max(0.08, agent.mood === 'failed' ? 0.35 : blink);
+        for (const eye of r.eyes.lids) eye.scale.setY(lid);
       }
 
       // Подсветка корпуса при проверке ответа

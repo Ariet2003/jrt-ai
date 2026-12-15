@@ -122,3 +122,61 @@ export function applySeatedPose(root: THREE.Object3D) {
     bone(root, name)?.quaternion.fromArray(q);
   }
 }
+
+// ------------------------------------------------------------
+// Глаза: у модели X Bot нет лица, ставим глаза на кость головы
+// ------------------------------------------------------------
+
+/**
+ * Координаты в системе кости головы (сантиметры, модель смотрит в +z).
+ * Высота и глубина сняты с сетки модели: поверхность лица на уровне глаз
+ * проходит при z ≈ 13 см, глаза чуть утоплены в нее.
+ */
+const EYE = { x: 3.3, y: 8, z: 12.1, radius: 1.55 };
+
+export interface AvatarEyes {
+  /** Группы глаз: scale.y сжимаем при моргании */
+  lids: THREE.Object3D[];
+  dispose: () => void;
+}
+
+export function attachEyes(root: THREE.Object3D): AvatarEyes | null {
+  const head = bone(root, 'Head');
+  if (!head) return null;
+
+  const sclera = new THREE.SphereGeometry(EYE.radius, 24, 16);
+  const iris = new THREE.SphereGeometry(EYE.radius * 0.62, 20, 12);
+  const pupil = new THREE.SphereGeometry(EYE.radius * 0.32, 16, 10);
+  const glint = new THREE.SphereGeometry(EYE.radius * 0.14, 10, 8);
+  const white = new THREE.MeshPhysicalMaterial({ color: '#f6f3ee', roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 });
+  const brown = new THREE.MeshStandardMaterial({ color: '#4a2f1d', roughness: 0.35 });
+  const black = new THREE.MeshStandardMaterial({ color: '#0b0908', roughness: 0.2 });
+  const shine = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+
+  const lids = [-1, 1].map((side) => {
+    const eye = new THREE.Group();
+    eye.name = side < 0 ? 'eye-right' : 'eye-left';
+    eye.position.set(side * EYE.x, EYE.y, EYE.z);
+    const ball = new THREE.Mesh(sclera, white);
+    const irisMesh = new THREE.Mesh(iris, brown);
+    irisMesh.position.z = EYE.radius * 0.62;
+    const pupilMesh = new THREE.Mesh(pupil, black);
+    pupilMesh.position.z = EYE.radius * 0.95;
+    const glintMesh = new THREE.Mesh(glint, shine);
+    glintMesh.position.set(EYE.radius * 0.22, EYE.radius * 0.26, EYE.radius * 1.02);
+    eye.add(ball, irisMesh, pupilMesh, glintMesh);
+    eye.traverse((child) => {
+      child.frustumCulled = false;
+    });
+    head.add(eye);
+    return eye;
+  });
+
+  return {
+    lids,
+    dispose: () => {
+      lids.forEach((eye) => head.remove(eye));
+      [sclera, iris, pupil, glint, white, brown, black, shine].forEach((item) => item.dispose());
+    },
+  };
+}
