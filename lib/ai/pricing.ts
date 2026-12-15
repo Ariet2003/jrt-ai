@@ -59,7 +59,13 @@ export function readModelPrices(
   try {
     const parsed = JSON.parse(settingValue) as Record<string, unknown>;
     for (const [model, price] of Object.entries(parsed)) {
-      if (isPrice(price)) prices[model] = { input: price.input, output: price.output };
+      if (!isPrice(price)) continue;
+      const def = DEFAULT_MODEL_PRICES[model];
+      // Та же цена, что по умолчанию, — сохраняем и надбавку за длинный запрос
+      prices[model] =
+        def && def.input === price.input && def.output === price.output
+          ? def
+          : { input: price.input, output: price.output };
     }
   } catch {
     // Испорченный JSON — остаются цены по умолчанию

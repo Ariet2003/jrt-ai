@@ -639,7 +639,7 @@ export default function TestRunner() {
         </div>
 
         {/* Место под кнопки настроек справа (они в page.tsx) */}
-        <div className="hidden w-40 shrink-0 md:block" />
+        <div className="hidden w-64 shrink-0 md:block" />
       </div>
 
       {/* Низ: табло участников и управление камерой */}

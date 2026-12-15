@@ -2,6 +2,7 @@
 
 import { useCallback, useState, useRef, useEffect } from "react";
 import TestRunner from "./components/TestRunner";
+import Link from "next/link";
 import QuestionBank from "./components/exam/QuestionBank";
 import { SUBJECTS } from "@/lib/test-config";
 import { ANTHROPIC_ONLY_LINEUP, DEFAULT_AI_MODE } from "@/lib/ai/lineup";
@@ -164,6 +165,18 @@ export default function Home() {
 
       {/* Кнопки "Суроолор" и "Настройки" в правом верхнем углу */}
       <div ref={dropdownRef} className="fixed top-3 right-3 sm:top-4 sm:right-4 z-40 flex items-center gap-2">
+        {/* История прогонов */}
+        <Link
+          href="/runs"
+          className="flex items-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-sm font-medium border border-white/10 bg-[#14100d]/75 backdrop-blur-xl text-white shadow-2xl hover:bg-[#1d1713]/85 transition"
+          title="Прогондордун тарыхы"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span className="hidden sm:inline">Тарых</span>
+        </Link>
+
         {/* Кнопка настроек */}
         <button
           onClick={() => setIsSettingsOpen(true)}
