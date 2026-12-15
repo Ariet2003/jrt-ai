@@ -8,6 +8,7 @@ import Room from './Room';
 import Agent from './Agent';
 import CameraRig, { type CameraShot } from './CameraRig';
 import { pointerDrag } from './walkInput';
+import { AgentLabels, LabelTracker } from './labels';
 import type { AgentVisual, BoardInfo } from './types';
 
 export interface ClassroomSceneProps {
@@ -37,6 +38,7 @@ export default function ClassroomScene(props: ClassroomSceneProps) {
   const names = Object.fromEntries(agents.map((agent) => [agent.provider, agent.name]));
 
   return (
+    <>
     <Canvas
       shadows={quality === 'high'}
       dpr={[1, quality === 'high' ? 1.75 : 1.1]}
@@ -95,6 +97,10 @@ export default function ClassroomScene(props: ClassroomSceneProps) {
       </Suspense>
 
       <CameraRig shot={shot} shotKey={shotKey} />
+      <LabelTracker />
     </Canvas>
+    {/* Подписи над агентами: обычные элементы страницы поверх 3D */}
+    <AgentLabels agents={agents} />
+    </>
   );
 }

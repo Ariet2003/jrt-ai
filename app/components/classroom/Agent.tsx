@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html, useGLTF } from '@react-three/drei';
+import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { brandFor, seatFor } from './brand';
@@ -21,6 +21,7 @@ import {
 } from './avatarModel';
 import type { AgentVisual } from './types';
 import { pointerDrag } from './walkInput';
+import { labelAnchors } from './labels';
 
 /** Сколько длится реакция на ответ, мс */
 const FLASH_MS = 1700;
@@ -52,35 +53,8 @@ interface Rig {
 }
 
 const tmpQuat = new THREE.Quaternion();
-const labelPos = new THREE.Vector3();
-const labelCam = new THREE.Vector3();
-const labelDir = new THREE.Vector3();
-
-/** Отступы подписи от краев экрана: сверху пульт экзамена, снизу табло */
-const LABEL_EDGE = { side: 76, top: 104, bottom: 236 };
-
-/**
- * Где на экране стоит подпись агента. Подпись всегда остается в кадре:
- * если агент у края или за краем экрана, она прижимается к краю, а не
- * пропадает. Агент за спиной — подпись прячется (drei скрывает ее сам).
- */
-function labelScreenPosition(el: THREE.Object3D, camera: THREE.Camera, size: { width: number; height: number }) {
-  labelPos.setFromMatrixPosition(el.matrixWorld);
-  labelCam.setFromMatrixPosition(camera.matrixWorld);
-  camera.getWorldDirection(labelDir);
-  if (labelCam.subVectors(labelPos, labelCam).dot(labelDir) <= 0) return [-9999, -9999];
-  labelPos.project(camera);
-  const x = ((labelPos.x + 1) / 2) * size.width;
-  const y = ((1 - labelPos.y) / 2) * size.height;
-  const bottom = Math.max(LABEL_EDGE.top + 24, size.height - LABEL_EDGE.bottom);
-  return [
-    THREE.MathUtils.clamp(x, LABEL_EDGE.side, Math.max(LABEL_EDGE.side, size.width - LABEL_EDGE.side)),
-    THREE.MathUtils.clamp(y, LABEL_EDGE.top, bottom),
-  ];
-}
 const tmpEuler = new THREE.Euler();
 const tmpColor = new THREE.Color();
-
 /** Ученик-агент: человекоподобная риггованная модель, сидит за партой и пишет ответы */
 export default function Agent({
   agent,
@@ -117,6 +91,17 @@ export default function Agent({
   const ring = useRef<THREE.Mesh>(null);
   const flashRing = useRef<THREE.Mesh>(null);
   const thought = useRef<THREE.Group>(null);
+  const labelAnchor = useRef<THREE.Group>(null);
+
+  // Сообщаем странице, где голова агента, чтобы поставить подпись
+  useEffect(() => {
+    const anchor = labelAnchor.current;
+    if (!anchor) return;
+    labelAnchors.set(agent.provider, anchor);
+    return () => {
+      if (labelAnchors.get(agent.provider) === anchor) labelAnchors.delete(agent.provider);
+    };
+  }, [agent.provider]);
 
   // Материалы, поза и анимации для этого экземпляра
   useEffect(() => {
@@ -268,7 +253,6 @@ export default function Agent({
     }
   });
 
-  const progress = agent.total > 0 ? agent.answered / agent.total : 0;
   const centerZ = SEATING.modelZ + 0.1;
 
   return (
@@ -321,28 +305,8 @@ export default function Agent({
         <meshBasicMaterial color="#2bd47a" transparent opacity={0} toneMapped={false} depthWrite={false} />
       </mesh>
 
-      {/* Подпись над головой */}
-      <Html
-        position={[0, 1.22, centerZ]}
-        center
-        calculatePosition={labelScreenPosition}
-        zIndexRange={[20, 0]}
-        style={{ pointerEvents: 'none' }}
-      >
-        <div className="select-none whitespace-nowrap rounded-full border border-white/15 bg-black/60 px-3 py-1 text-[13px] font-semibold text-white shadow-lg backdrop-blur-md">
-          <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: brand.accent }} />
-          {agent.name}
-          <span className="ml-2 font-mono text-white/70">{agent.score} б</span>
-          {agent.mood === 'thinking' && agent.currentQuestion !== null && (
-            <span className="ml-2 text-white/60">№{agent.currentQuestion}</span>
-          )}
-          {agent.total > 0 && (
-            <span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-white/15">
-              <span className="block h-full rounded-full" style={{ width: `${Math.round(progress * 100)}%`, background: brand.accent }} />
-            </span>
-          )}
-        </div>
-      </Html>
+      {/* Точка над головой: по ней страница ставит подпись (labels.tsx) */}
+      <group ref={labelAnchor} position={[0, 1.1, centerZ]} />
     </group>
   );
 }
