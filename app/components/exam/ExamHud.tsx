@@ -1,7 +1,7 @@
 "use client";
 
 import { SUBJECTS } from "@/lib/test-config";
-import { brandFor } from "../classroom/brand";
+import { SEAT_ORDER, brandFor, type ProviderKey } from "../classroom/brand";
 import type { ParticipantDto, RunStatus } from "./dto";
 
 const STATUS_TEXT: Record<RunStatus, string> = {
@@ -105,10 +105,16 @@ export function Scoreboard({
     return leader + 1;
   };
   const anyScore = participants.some((p) => p.answeredCount > 0);
+  // Карточки в том же порядке, как агенты сидят в классе слева направо
+  const seatIndex = (provider: string) => {
+    const index = SEAT_ORDER.indexOf(provider as ProviderKey);
+    return index === -1 ? SEAT_ORDER.length : index;
+  };
+  const bySeat = [...participants].sort((a, b) => seatIndex(a.provider) - seatIndex(b.provider));
 
   return (
     <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-      {participants.map((participant) => {
+      {bySeat.map((participant) => {
         const brand = brandFor(participant.provider);
         const progress = totalQuestions > 0 ? Math.min(100, (participant.answeredCount / totalQuestions) * 100) : 0;
         const current = currentQuestion[participant.id] ?? null;
