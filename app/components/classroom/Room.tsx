@@ -12,7 +12,8 @@ import {
   createPlasterTexture,
   fitText,
 } from './textures';
-import { Bookshelf, CeilingLight, DayWindow, DrawingsGarland, Plant, Rug } from './RoomDecor';
+import { Bookshelf, CeilingLight, DayWindow, DrawingsGarland, Plant, Rug, WINDOW_SIZE } from './RoomDecor';
+import Outdoors from './Outdoors';
 import { SEAT_ORDER, brandFor, seatFor } from './brand';
 import { SEATING } from './avatarModel';
 import type { BoardInfo } from './types';
@@ -86,10 +87,7 @@ function Shell() {
         <planeGeometry args={[depth, ROOM.height]} />
         <meshStandardMaterial map={wallMap} roughness={0.92} />
       </mesh>
-      <mesh position={[ROOM.halfWidth, ROOM.height / 2, centerZ]} rotation-y={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[depth, ROOM.height]} />
-        <meshStandardMaterial map={wallMap} roughness={0.92} />
-      </mesh>
+      <WindowWall wallMap={wallMap} />
 
       {/* Деревянные панели внизу стен */}
       <Wainscot />
@@ -104,6 +102,72 @@ function Shell() {
           <boxGeometry args={[...item.size]} />
           <meshStandardMaterial color="#f7f4ee" roughness={0.8} />
         </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Окна в правой стене: центры по z, высота центра и масштаб */
+const WINDOWS = { z: [-1.7, 1.0, 3.7], y: 1.6, scale: 0.72 };
+/** Толщина стены в проемах */
+const WALL_THICKNESS = 0.3;
+
+/** Правая стена с прямоугольными проемами под окна и откосами */
+function WindowWall({ wallMap }: { wallMap: THREE.Texture }) {
+  const depth = ROOM.front - ROOM.back;
+  const centerZ = (ROOM.front + ROOM.back) / 2;
+  const openW = WINDOW_SIZE.width * WINDOWS.scale;
+  const openH = WINDOW_SIZE.height * WINDOWS.scale;
+
+  const geometry = useMemo(() => {
+    // Координаты в плоскости стены: x — вдоль класса (z мира), y — высота
+    const shape = new THREE.Shape();
+    shape.moveTo(-depth / 2, -ROOM.height / 2);
+    shape.lineTo(depth / 2, -ROOM.height / 2);
+    shape.lineTo(depth / 2, ROOM.height / 2);
+    shape.lineTo(-depth / 2, ROOM.height / 2);
+    shape.closePath();
+    for (const z of WINDOWS.z) {
+      const cx = z - centerZ;
+      const cy = WINDOWS.y - ROOM.height / 2;
+      const hole = new THREE.Path();
+      hole.moveTo(cx - openW / 2, cy - openH / 2);
+      hole.lineTo(cx - openW / 2, cy + openH / 2);
+      hole.lineTo(cx + openW / 2, cy + openH / 2);
+      hole.lineTo(cx + openW / 2, cy - openH / 2);
+      hole.closePath();
+      shape.holes.push(hole);
+    }
+    const g = new THREE.ShapeGeometry(shape);
+    // UV ShapeGeometry — в метрах; приводим к 0..1, как у остальных стен
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i += 1) {
+      uv.setXY(i, uv.getX(i) / depth + 0.5, uv.getY(i) / ROOM.height + 0.5);
+    }
+    return g;
+  }, [centerZ, depth, openH, openW]);
+
+  return (
+    <group>
+      {/* Плоскость повернута так, что ее +x идет вдоль +z мира */}
+      <mesh geometry={geometry} position={[ROOM.halfWidth, ROOM.height / 2, centerZ]} rotation-y={-Math.PI / 2} receiveShadow>
+        <meshStandardMaterial map={wallMap} roughness={0.92} />
+      </mesh>
+      {/* Откосы: толщина стены видна в проеме */}
+      {WINDOWS.z.map((z) => (
+        <group key={z} position={[ROOM.halfWidth + WALL_THICKNESS / 2, WINDOWS.y, z]}>
+          {[
+            { position: [0, openH / 2, 0], size: [WALL_THICKNESS, 0.03, openW + 0.03] },
+            { position: [0, -openH / 2, 0], size: [WALL_THICKNESS, 0.03, openW + 0.03] },
+            { position: [0, 0, openW / 2], size: [WALL_THICKNESS, openH, 0.03] },
+            { position: [0, 0, -openW / 2], size: [WALL_THICKNESS, openH, 0.03] },
+          ].map((side, i) => (
+            <mesh key={i} position={side.position as [number, number, number]}>
+              <boxGeometry args={side.size as [number, number, number]} />
+              <meshStandardMaterial color="#efe1c6" roughness={0.9} />
+            </mesh>
+          ))}
+        </group>
       ))}
     </group>
   );
@@ -693,10 +757,11 @@ export default function Room({
       </group>
       <DrawingsGarland position={[2.75, 1.62, ROOM.back + 0.03]} width={1.5} />
 
-      {/* Окна справа: большие стекла, светлые рамы, теплые шторы */}
-      {[-1.7, 1.0, 3.7].map((z, i) => (
-        <DayWindow key={z} position={[ROOM.halfWidth - 0.07, 1.6, z]} variant={i} scale={0.72} />
+      {/* Окна справа: проемы в стене, за ними двор и горы */}
+      {WINDOWS.z.map((z) => (
+        <DayWindow key={z} position={[ROOM.halfWidth - 0.07, WINDOWS.y, z]} scale={WINDOWS.scale} />
       ))}
+      <Outdoors />
 
       <group position={[-ROOM.halfWidth + 0.04, 1.62, -1.6]} rotation-y={Math.PI / 2} scale={0.72}>
         <Poster position={[0, 0, 0]} rotationY={0} title="МАТЕМАТИКА" lines={MATH_LINES} tint="#1f4e79" />

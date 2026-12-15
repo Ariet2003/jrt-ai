@@ -23,87 +23,19 @@ function seeded(start: number) {
 // Окно с дневным видом на горы
 // ============================================================
 
-function drawDayView(ctx: CanvasRenderingContext2D, w: number, h: number, variant: number) {
-  const rand = seeded(31 + variant * 7);
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#7fb3e6');
-  sky.addColorStop(0.55, '#cfe4f5');
-  sky.addColorStop(1, '#eef3f2');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, w, h);
+/** Размер стекла окна (до масштаба); такой же проем вырезан в стене */
+export const WINDOW_SIZE = { width: 1.7, height: 2.3 };
 
-  // Облака
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  for (let i = 0; i < 5; i += 1) {
-    const cx = rand() * w;
-    const cy = h * (0.08 + rand() * 0.25);
-    for (let j = 0; j < 4; j += 1) {
-      ctx.beginPath();
-      ctx.ellipse(cx + j * 22 - 33, cy + (j % 2) * 6, 34 + rand() * 18, 14 + rand() * 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // Дальние снежные горы
-  const ridge = (baseY: number, amp: number, color: string, snow: boolean) => {
-    ctx.beginPath();
-    ctx.moveTo(0, h);
-    const points: [number, number][] = [];
-    for (let x = 0; x <= w; x += w / 12) {
-      const y = baseY - rand() * amp;
-      points.push([x, y]);
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(w, h);
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
-    if (snow) {
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      for (const [x, y] of points) {
-        if (y > baseY - amp * 0.55) continue;
-        ctx.beginPath();
-        ctx.moveTo(x - 18, y + 22);
-        ctx.lineTo(x, y);
-        ctx.lineTo(x + 18, y + 22);
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
-  };
-  ridge(h * 0.6, h * 0.22, '#8ea5bf', true);
-  ridge(h * 0.7, h * 0.1, '#6f8a74', false);
-
-  // Деревья во дворе школы
-  for (let i = 0; i < 9; i += 1) {
-    const x = rand() * w;
-    const y = h * (0.78 + rand() * 0.1);
-    const r = 22 + rand() * 26;
-    ctx.fillStyle = rand() > 0.5 ? '#4f7d46' : '#3f6b3c';
-    ctx.beginPath();
-    ctx.ellipse(x, y, r * 0.8, r, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.fillStyle = '#a9b59a';
-  ctx.fillRect(0, h * 0.9, w, h * 0.1);
-}
-
-export function DayWindow({ position, variant = 0, scale = 1 }: { position: Vec3; variant?: number; scale?: number }) {
-  const texture = useMemo(() => createCanvasTexture(384, 512, (ctx, w, h) => drawDayView(ctx, w, h, variant)).texture, [variant]);
-  const width = 1.7;
-  const height = 2.3;
+/** Окно в проеме стены: за стеклом настоящий двор (Outdoors), а не картинка */
+export function DayWindow({ position, scale = 1 }: { position: Vec3; scale?: number }) {
+  const { width, height } = WINDOW_SIZE;
 
   return (
     <group position={position} rotation-y={-Math.PI / 2} scale={scale}>
-      {/* Вид за окном: светится сам, это источник дневного света */}
-      <mesh position={[0, 0, -0.04]}>
-        <planeGeometry args={[width, height]} />
-        <meshBasicMaterial map={texture} toneMapped={false} />
-      </mesh>
-      {/* Стекло с легким бликом */}
+      {/* Стекло: почти прозрачное, с легким бликом */}
       <mesh position={[0, 0, 0.0]}>
         <planeGeometry args={[width, height]} />
-        <meshPhysicalMaterial color="#ffffff" transparent opacity={0.08} roughness={0.05} metalness={0} />
+        <meshPhysicalMaterial color="#eaf4ff" transparent opacity={0.07} roughness={0.04} metalness={0} depthWrite={false} />
       </mesh>
       {/* Рама и переплет */}
       {(
