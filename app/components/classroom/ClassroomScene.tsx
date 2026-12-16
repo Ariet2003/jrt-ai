@@ -10,9 +10,11 @@ import CameraRig, { type CameraShot } from './CameraRig';
 import { pointerDrag } from './walkInput';
 import { AgentLabels, LabelTracker } from './labels';
 import type { AgentVisual, BoardInfo } from './types';
+import type { LeaderboardInfo } from './leaderboard';
 
 export interface ClassroomSceneProps {
   board: BoardInfo;
+  leaderboard: LeaderboardInfo;
   agents: AgentVisual[];
   selected: string | null;
   onSelect: (provider: string | null) => void;
@@ -32,7 +34,7 @@ function StudioEnvironment() {
 }
 
 export default function ClassroomScene(props: ClassroomSceneProps) {
-  const { board, agents, selected, onSelect, shot, shotKey } = props;
+  const { board, leaderboard, agents, selected, onSelect, shot, shotKey } = props;
   const [quality, setQuality] = useState<'high' | 'low'>('high');
 
   const names = Object.fromEntries(agents.map((agent) => [agent.provider, agent.name]));
@@ -85,7 +87,7 @@ export default function ClassroomScene(props: ClassroomSceneProps) {
 
       <Suspense fallback={null}>
         <StudioEnvironment />
-        <Room board={board} names={names} />
+        <Room board={board} leaderboard={leaderboard} names={names} />
         {agents.map((agent) => (
           <Agent
             key={agent.provider}

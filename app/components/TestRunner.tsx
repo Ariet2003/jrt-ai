@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { PROVIDER_BRANDS, SEAT_ORDER, seatFor } from "./classroom/brand";
 import type { AgentMood, AgentVisual, AnswerFlash, BoardInfo } from "./classroom/types";
+import { buildLeaderboard } from "./classroom/leaderboard";
+import type { RunStandings } from "@/lib/runs";
 import { agentShot, overviewShot, type CameraShot } from "./classroom/camera";
 import TouchJoystick from "./classroom/TouchJoystick";
 import AgentInspector from "./exam/AgentInspector";
@@ -83,6 +85,27 @@ export default function TestRunner() {
       window.removeEventListener("jrt-settings-saved", load);
     };
   }, []);
+
+  // Баллы закрытых предметов этого прогона для таблицы лидеров над доской.
+  // Перечитываем при смене предмета и после его закрытия; текущий предмет
+  // считается на месте из живого состояния.
+  const [standings, setStandings] = useState<RunStandings | null>(null);
+  const standingsRunId = session?.testRunId ?? null;
+  const standingsSessionId = session?.id ?? null;
+  const standingsStatus = session?.status ?? null;
+  useEffect(() => {
+    if (!standingsRunId) return;
+    let alive = true;
+    fetch(`/api/runs/${standingsRunId}/standings`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: RunStandings | null) => {
+        if (alive && data) setStandings(data);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [standingsRunId, standingsSessionId, standingsStatus]);
 
   // Флаг отмены прогона: истек таймер либо сервер закрыл сессию
   const controlRef = useRef<{ cancelled: boolean }>({ cancelled: false });
@@ -555,6 +578,11 @@ export default function TestRunner() {
     });
   }, [currentQuestion, flashes, isRunning, lineup, session]);
 
+  const leaderboard = useMemo(
+    () => buildLeaderboard(standings, session, Object.fromEntries(agents.map((agent) => [agent.provider, agent.name]))),
+    [agents, session, standings]
+  );
+
   /** Выбор агента: камера подлетает к его парте */
   const selectAgent = useCallback((provider: string | null) => {
     setSelected(provider);
@@ -586,6 +614,7 @@ export default function TestRunner() {
       <div className="fixed inset-0 z-0">
         <ClassroomScene
           board={board}
+          leaderboard={leaderboard}
           agents={agents}
           selected={selected}
           onSelect={selectAgent}

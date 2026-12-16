@@ -19,6 +19,8 @@ import { Backpack, Bin, DeskItems, Radiator, SillPlant, SmokeDetector, Socket } 
 import { SEAT_ORDER, brandFor, seatFor } from './brand';
 import { SEATING } from './avatarModel';
 import type { BoardInfo } from './types';
+import Leaderboard from './Leaderboard';
+import type { LeaderboardInfo } from './leaderboard';
 
 /** Стол преподавателя: впереди слева, рядом с местом у доски */
 const TEACHER_DESK = { x: -2.9, z: 4.7 };
@@ -301,6 +303,9 @@ function drawBoard(ctx: CanvasRenderingContext2D, w: number, h: number, board: B
   ctx.fillText(board.subtitle, w / 2, h * 0.89);
 }
 
+/** Доска чуть ниже и уже, чтобы над ней поместилось табло лидеров */
+const BOARD = { width: 3.4, y: 1.68 };
+
 function Chalkboard({ board }: { board: BoardInfo }) {
   const canvas = useMemo(
     () => createCanvasTexture(2048, 900, (ctx, w, h) => drawBoard(ctx, w, h, board)),
@@ -313,12 +318,12 @@ function Chalkboard({ board }: { board: BoardInfo }) {
     canvas.redraw((ctx, w, h) => drawBoard(ctx, w, h, board));
   }, [board, canvas]);
 
-  const width = 3.7;
+  const width = BOARD.width;
   const height = (width * 900) / 2048;
   const profile = 0.07;
 
   return (
-    <group position={[0, 1.78, ROOM.back + 0.06]}>
+    <group position={[0, BOARD.y, ROOM.back + 0.06]}>
       {/* Подложка */}
       <mesh position={[0, 0, -0.01]}>
         <boxGeometry args={[width + 0.1, height + 0.1, 0.03]} />
@@ -746,9 +751,11 @@ function TeacherDesk() {
 
 export default function Room({
   board,
+  leaderboard,
   names,
 }: {
   board: BoardInfo;
+  leaderboard: LeaderboardInfo;
   names: Partial<Record<string, string>>;
 }) {
   return (
@@ -756,6 +763,7 @@ export default function Room({
       <Shell />
       <FrontWall front={ROOM.front} halfWidth={ROOM.halfWidth} height={ROOM.height} />
       <Chalkboard board={board} />
+      <Leaderboard info={leaderboard} position={[0, 2.73, ROOM.back + 0.05]} />
       <group position={[-2.75, 1.62, ROOM.back + 0.04]} scale={0.72}>
         <CorkBoard position={[0, 0, 0]} />
       </group>

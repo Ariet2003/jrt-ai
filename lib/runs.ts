@@ -375,3 +375,74 @@ export async function getRun(id: number): Promise<RunDetail | null> {
     unpricedModels: [...unpricedModels],
   };
 }
+
+// ------------------------------------------------------------
+// Таблица лидеров в классе: итоги по предметам одного прогона
+// ------------------------------------------------------------
+
+export interface StandingSeat {
+  provider: string;
+  displayName: string;
+  score: number;
+  correct: number;
+  answered: number;
+}
+
+export interface StandingSection {
+  questionType: QuestionType;
+  totalPoints: number;
+  status: RunStatus;
+  seats: StandingSeat[];
+}
+
+export interface RunStandings {
+  runId: number;
+  sections: StandingSection[];
+}
+
+/** Легкий запрос без ответов и вопросов: класс зовет его после каждого предмета */
+export async function getRunStandings(runId: number): Promise<RunStandings | null> {
+  const run = await prisma.testRun.findUnique({
+    where: { id: runId },
+    select: {
+      id: true,
+      sessions: {
+        select: {
+          questionType: true,
+          totalPoints: true,
+          status: true,
+          participants: {
+            select: {
+              provider: true,
+              displayName: true,
+              score: true,
+              correctCount: true,
+              answeredCount: true,
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!run) return null;
+
+  return {
+    runId: run.id,
+    sections: [...run.sessions]
+      .sort((a, b) => getSubjectIndex(a.questionType) - getSubjectIndex(b.questionType))
+      .map((session) => ({
+        questionType: session.questionType,
+        totalPoints: session.totalPoints,
+        status: session.status,
+        seats: [...session.participants]
+          .sort((a, b) => seatIndex(a.provider) - seatIndex(b.provider))
+          .map((p) => ({
+            provider: p.provider,
+            displayName: p.displayName,
+            score: p.score,
+            correct: p.correctCount,
+            answered: p.answeredCount,
+          })),
+      })),
+  };
+}
