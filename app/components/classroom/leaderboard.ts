@@ -1,5 +1,6 @@
 import { SUBJECTS } from '@/lib/test-config';
 import type { RunStandings } from '@/lib/runs';
+import { approxZhrtScore } from '@/lib/zhrt-score';
 import type { SessionDto } from '../exam/dto';
 import { PROVIDER_BRANDS, SEAT_ORDER, brandFor } from './brand';
 
@@ -34,6 +35,8 @@ export interface LeaderboardRow {
   /** Место: равные баллы и число верных ответов делят место */
   rank: number;
   leader: boolean;
+  /** Болжолдуу ЖРТ баллы по начатым предметам (не официальный, см. lib/zhrt-score.ts) */
+  zhrt: number | null;
 }
 
 export interface LeaderboardInfo {
@@ -128,6 +131,7 @@ export function buildLeaderboard(
       leads: scores.map((score, i) => score !== null && best[i] > 0 && score === best[i]),
       rank: 0,
       leader: false,
+      zhrt: null as number | null,
     };
   });
 
@@ -135,13 +139,15 @@ export function buildLeaderboard(
     row.rank = 1 + rows.filter((o) => o.total > row.total || (o.total === row.total && o.correct > row.correct)).length;
     row.leader = row.rank === 1 && row.total > 0;
   }
+  const possible = sections.reduce((sum, s) => sum + (s.state === 'pending' ? 0 : s.totalPoints), 0);
+  for (const row of rows) row.zhrt = approxZhrtScore(row.total, possible);
   rows.sort((a, b) => a.rank - b.rank || SEAT_ORDER.indexOf(a.provider) - SEAT_ORDER.indexOf(b.provider));
 
   const live = sections.find((s) => s.state === 'live');
   return {
     sections,
     rows,
-    possible: sections.reduce((sum, s) => sum + (s.state === 'pending' ? 0 : s.totalPoints), 0),
+    possible,
     started: sections.filter((s) => s.state !== 'pending').length,
     liveShort: live?.short ?? null,
   };

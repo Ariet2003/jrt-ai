@@ -4,6 +4,9 @@ import { useMemo, useState } from "react";
 import type { RunAnswer, RunDetail, RunQuestion, RunSubject, SeatTotals } from "@/lib/runs";
 import RichText from "../../components/exam/RichText";
 import { brandFor } from "../../components/classroom/brand";
+import { SECTION_SHORT } from "../../components/classroom/leaderboard";
+import { SUBJECTS } from "@/lib/test-config";
+import { ZHRT_APPROX_NOTE, ZHRT_MAX_SCORE, ZHRT_THRESHOLD, approxZhrtScore } from "@/lib/zhrt-score";
 import { CARD } from "../../components/ui/controls";
 import { BackLink, PageShell, SeatDot, Stat, StatusPill } from "../ui";
 import {
@@ -87,6 +90,20 @@ export default function RunView({ detail }: { detail: RunDetail }) {
   const anyAnswers = run.seats.some((s) => s.answered > 0);
   const answers = run.seats.reduce((sum, s) => sum + s.answered, 0);
 
+  // Баллы каждой модели по пяти предметам (null — предмет в прогоне не начат)
+  const sectionsOf = (provider: string): SectionScore[] =>
+    SUBJECTS.map((s) => {
+      const started = subjects.find((x) => x.questionType === s.questionType);
+      const seat = started?.seats.find((x) => x.provider === provider);
+      return {
+        key: s.questionType,
+        short: SECTION_SHORT[s.questionType] ?? s.title,
+        title: s.title,
+        score: started ? (seat?.score ?? 0) : null,
+        total: started?.totalPoints ?? 0,
+      };
+    });
+
   return (
     <PageShell>
       <BackLink href="/runs">Бардык прогондор</BackLink>
@@ -134,9 +151,15 @@ export default function RunView({ detail }: { detail: RunDetail }) {
               rank={anyAnswers ? rankOf(seat) : null}
               totalPoints={run.totalPoints}
               avgLatency={avgLatency.get(seat.provider) ?? null}
+              sections={sectionsOf(seat.provider)}
             />
           ))}
         </div>
+        <p className="mt-3 text-xs leading-relaxed text-white/45">
+          <span className="font-semibold text-white/60">≈ ЖРТ балл — болжол.</span> {ZHRT_APPROX_NOTE}
+          {run.subjectsStarted < run.subjectsTotal &&
+            ` Бул прогондо ${run.subjectsTotal} бөлүмдүн ${run.subjectsStarted} бөлүмү гана бар, ошондуктан балл ошол бөлүмдөр боюнча эсептелди.`}
+        </p>
       </section>
 
       {/* Предметы */}
@@ -224,19 +247,30 @@ export default function RunView({ detail }: { detail: RunDetail }) {
   );
 }
 
+interface SectionScore {
+  key: string;
+  short: string;
+  title: string;
+  score: number | null;
+  total: number;
+}
+
 function SeatCard({
   seat,
   rank,
   totalPoints,
   avgLatency,
+  sections,
 }: {
   seat: SeatTotals;
   rank: number | null;
   totalPoints: number;
   avgLatency: number | null;
+  sections: SectionScore[];
 }) {
   const brand = brandFor(seat.provider);
   const accuracy = seat.answered > 0 ? seat.correct / seat.answered : 0;
+  const zhrt = approxZhrtScore(seat.score, totalPoints);
   return (
     <div className={`relative overflow-hidden p-4 ${CARD} ${rank === 1 ? "border-amber-400/40" : ""}`}>
       <span className="absolute inset-y-0 left-0 w-1" style={{ background: brand.accent }} />
@@ -257,6 +291,43 @@ function SeatCard({
         </span>
       </div>
       <div className="mt-0.5 truncate font-mono text-[11px] text-white/35">{seat.models.join(", ") || "—"}</div>
+
+      {/* Болжолдуу ЖРТ баллы и босого балл */}
+      <div className="mt-3 rounded-xl bg-black/20 px-3 py-2">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-white/45">≈ ЖРТ балл</span>
+          <span className="rounded bg-white/10 px-1.5 py-px text-[10px] text-white/55">болжол</span>
+          <span className="ml-auto font-mono text-lg font-semibold tabular-nums text-amber-200">
+            {zhrt ?? "—"}
+            <span className="text-xs text-white/35">/{ZHRT_MAX_SCORE}</span>
+          </span>
+        </div>
+        <div className="relative mt-1.5 h-1.5 rounded-full bg-white/10">
+          <div
+            className="h-full rounded-full bg-amber-300/80"
+            style={{ width: `${zhrt !== null ? Math.round((zhrt / ZHRT_MAX_SCORE) * 100) : 0}%` }}
+          />
+          <span
+            className="absolute -top-0.5 h-2.5 w-0.5 rounded-full bg-white/70"
+            style={{ left: `${(ZHRT_THRESHOLD / ZHRT_MAX_SCORE) * 100}%` }}
+            title={`Босого балл: ${ZHRT_THRESHOLD}`}
+          />
+        </div>
+        <div className="mt-1 text-[10px] text-white/40">Босого балл {ZHRT_THRESHOLD}</div>
+      </div>
+
+      {/* Баллы по предметам без пересчета */}
+      <div className="mt-2 grid grid-cols-5 gap-1">
+        {sections.map((s) => (
+          <div key={s.key} title={s.title} className="rounded-lg bg-white/[0.04] px-1 py-1 text-center">
+            <div className="truncate text-[9px] font-medium uppercase tracking-wide text-white/40">{s.short}</div>
+            <div className={`font-mono text-xs font-semibold tabular-nums ${s.score === null ? "text-white/25" : ""}`}>
+              {s.score === null ? "—" : s.score}
+              {s.score !== null && <span className="text-[9px] text-white/35">/{s.total}</span>}
+            </div>
+          </div>
+        ))}
+      </div>
 
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
         <div className="h-full rounded-full" style={{ width: `${Math.round(accuracy * 100)}%`, background: brand.accent }} />

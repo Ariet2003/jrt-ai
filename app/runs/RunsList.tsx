@@ -8,6 +8,7 @@ import { Button, CARD } from "../components/ui/controls";
 import PricesPanel from "./PricesPanel";
 import { BackLink, PageShell, SeatDot, Stat, StatusPill } from "./ui";
 import { formatDateTime, formatDuration, formatTokens, formatUsd, percent } from "./format";
+import { approxZhrtScore } from "@/lib/zhrt-score";
 
 export default function RunsList({
   runs,
@@ -131,6 +132,7 @@ function RunCard({ run }: { run: RunSummary }) {
 }
 
 function SeatChip({ seat, leader, totalPoints }: { seat: SeatTotals; leader: boolean; totalPoints: number }) {
+  const zhrt = approxZhrtScore(seat.score, totalPoints);
   return (
     <div
       className={`rounded-xl border px-3 py-2.5 ${
@@ -155,7 +157,14 @@ function SeatChip({ seat, leader, totalPoints }: { seat: SeatTotals; leader: boo
           {seat.unpricedAnswers > 0 && "+?"}
         </span>
       </div>
-      <div className="mt-0.5 truncate font-mono text-[10px] text-white/30">{seat.models.join(", ")}</div>
+      <div className="mt-0.5 flex items-center gap-2 text-[10px]">
+        <span className="truncate font-mono text-white/30">{seat.models.join(", ")}</span>
+        {zhrt !== null && (
+          <span className="ml-auto shrink-0 text-white/50" title="Болжолдуу ЖРТ баллы: расмий формула жарыяланган эмес">
+            ≈ ЖРТ <span className="font-mono font-semibold tabular-nums text-amber-200/90">{zhrt}</span> · болжол
+          </span>
+        )}
+      </div>
     </div>
   );
 }

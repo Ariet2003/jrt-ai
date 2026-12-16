@@ -62,11 +62,11 @@ function drawCard(
   ctx.fillStyle = row.leader ? AMBER : TEXT;
   ctx.font = `700 54px ${MONO}`;
   const totalText = String(row.total);
-  ctx.fillText(totalText, x + w - 22, y + 42);
+  ctx.fillText(totalText, x + w - 22, y + 38);
   const totalWidth = ctx.measureText(totalText).width;
   ctx.fillStyle = MUTED;
   ctx.font = `500 24px ${SANS}`;
-  ctx.fillText(info.possible > 0 ? `/ ${info.possible}` : 'балл', x + w - 26 - totalWidth, y + 50);
+  ctx.fillText(info.possible > 0 ? `/ ${info.possible}` : 'балл', x + w - 26 - totalWidth, y + 46);
   const suffixWidth = ctx.measureText(info.possible > 0 ? `/ ${info.possible}` : 'балл').width;
 
   // Имя модели
@@ -78,6 +78,18 @@ function drawCard(
   ctx.fillStyle = MUTED;
   ctx.font = `500 21px ${SANS}`;
   ctx.fillText(`${row.correct} туура жооп`, x + 88, y + 66);
+
+  // Болжолдуу ЖРТ баллы (официальной формулы нет, поэтому «болжол»)
+  if (row.zhrt !== null) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = MUTED;
+    ctx.font = `500 18px ${SANS}`;
+    ctx.fillText('болжол', x + w - 22, y + 75);
+    const noteWidth = ctx.measureText('болжол').width;
+    ctx.fillStyle = 'rgba(253,230,138,0.95)';
+    ctx.font = `700 24px ${SANS}`;
+    ctx.fillText(`≈ ЖРТ ${row.zhrt}`, x + w - 30 - noteWidth, y + 74);
+  }
 
   // Пять предметов: ячейки, лучший по предмету подсвечен
   const pad = 16;
@@ -122,21 +134,23 @@ function drawLeaderboard(ctx: CanvasRenderingContext2D, w: number, h: number, in
   ctx.textAlign = 'left';
   ctx.fillStyle = AMBER;
   ctx.font = `800 46px ${SANS}`;
-  ctx.fillText('ЛИДЕРЛЕР', 34, h * 0.32);
+  ctx.fillText('ЛИДЕРЛЕР', 34, h * 0.25);
   ctx.fillStyle = MUTED;
   ctx.font = `500 23px ${SANS}`;
-  ctx.fillText('Жалпы жана бөлүмдөр', 36, h * 0.56);
+  ctx.fillText('Жалпы жана бөлүмдөр', 36, h * 0.47);
+  ctx.font = `500 19px ${SANS}`;
+  ctx.fillText('≈ ЖРТ: болжол, 245тен', 36, h * 0.88);
   if (info.liveShort) {
     ctx.beginPath();
-    ctx.arc(46, h * 0.77, 9, 0, Math.PI * 2);
+    ctx.arc(46, h * 0.69, 9, 0, Math.PI * 2);
     ctx.fillStyle = '#ef4444';
     ctx.fill();
     ctx.fillStyle = TEXT;
     ctx.font = `600 23px ${SANS}`;
-    ctx.fillText(`Азыр: ${info.liveShort}`, 66, h * 0.77);
+    ctx.fillText(`Азыр: ${info.liveShort}`, 66, h * 0.69);
   } else {
     ctx.fillStyle = MUTED;
-    ctx.fillText(info.started > 0 ? `${info.started} / ${info.sections.length} бөлүм` : 'Экзамен башталган жок', 36, h * 0.77);
+    ctx.fillText(info.started > 0 ? `${info.started} / ${info.sections.length} бөлүм` : 'Экзамен башталган жок', 36, h * 0.69);
   }
 
   // Карточки по местам слева направо
