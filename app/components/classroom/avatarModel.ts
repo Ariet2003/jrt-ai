@@ -60,6 +60,52 @@ export const RAISED_ARM: Record<string, Quat> = {
   RightHand: [0.0027, -0.0027, -0.0556, 0.9984],
 };
 
+/** Зеркальная копия поворота кости: правая рука → левая */
+function mirror(q: Quat): Quat {
+  return [q[0], -q[1], -q[2], q[3]];
+}
+
+// ------------------------------------------------------------
+// Реакции на ответ. Повороты подобраны по скелету модели (IK по
+// точкам: кисть над плечами, пальцы на макушке, ладонь на лбу).
+// ------------------------------------------------------------
+
+const JOY_RIGHT: Record<string, Quat> = {
+  RightArm: [-0.0018, 0.0696, -0.4928, 0.8674],
+  RightForeArm: [-0.0001, -0.031, -0.1493, 0.9883],
+  RightHand: [0, -0.0047, -0.0114, 0.9999],
+};
+
+/** Радость: обе руки вверх буквой V */
+export const JOY_ARMS: Record<string, Quat> = {
+  ...JOY_RIGHT,
+  LeftArm: mirror(JOY_RIGHT.RightArm),
+  LeftForeArm: mirror(JOY_RIGHT.RightForeArm),
+  LeftHand: mirror(JOY_RIGHT.RightHand),
+};
+
+/** Раздумье над трудным вопросом: правая рука чешет макушку */
+export const SCRATCH_ARM: Record<string, Quat> = {
+  RightArm: [0.0022, 0.1635, -0.2266, 0.9602],
+  RightForeArm: [0.0002, 0.0223, -0.8518, 0.5235],
+  RightHand: [0.0118, 0.4658, 0.0175, 0.8846],
+};
+
+/** Разочарование: левая ладонь на лоб (поза рассчитана вместе с SLUMP_BEND) */
+export const FACEPALM_ARM: Record<string, Quat> = {
+  LeftArm: [0.0028, -0.5825, -0.1961, 0.7888],
+  LeftForeArm: [0.0008, -0.5295, 0.541, 0.6534],
+  LeftHand: [0.0408, -0.474, -0.0568, 0.8778],
+};
+
+/** Сутулится и опускает голову: наклон вперед (рад) поверх позы сидя */
+export const SLUMP_BEND: Record<string, number> = {
+  Spine1: 0.12,
+  Spine2: 0.1,
+  Neck: 0.18,
+  Head: 0.22,
+};
+
 export function bone(root: THREE.Object3D, name: string): THREE.Object3D | undefined {
   return root.getObjectByName(`mixamorig${name}`) ?? undefined;
 }
